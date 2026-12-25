@@ -334,7 +334,7 @@
         "hours": "Hours counted while you play, added up across every PC",
         "saves": "Saves backed up when you stop, and carried between PCs through a folder, OneDrive or Google Drive",
         "ready": "Ready to play shows only what this PC can start",
-        "updates": "Updates itself while it runs"
+        "updates": "Updates when you say so, from a button in its header"
       },
       "notes": "Release notes",
       "window": "Save State for Windows, with {title} ready to play: {hours, plural, one {# hour} other {# hours}} played on Steam, its saves backed up to OneDrive",
@@ -436,7 +436,7 @@
       },
       "desktop": {
         "q": "Is there an app for my computer?",
-        "a": "Yes: Save State for Windows, free, for Windows 10 and 11. It opens your shelf in a window of its own, starts your games from it, from their file or through Steam, counts your hours while you play, and backs up your saves. It updates itself. For now it is for Windows only."
+        "a": "Yes: Save State for Windows, free, for Windows 10 and 11. It opens your shelf in a window of its own, starts your games from it, from their file or through Steam, counts your hours while you play, and backs up your saves. When there’s a new version, it shows an Update button. For now it is for Windows only."
       },
       "windows": {
         "q": "Why does Windows warn me about the installer?",
@@ -2000,7 +2000,7 @@
   },
   "Desktop": {
     "download": "Download for Windows",
-    "facts": "Free · Windows 10 and 11, 64-bit · About 3 MB · Updates itself"
+    "facts": "Free · Windows 10 and 11, 64-bit · About 3 MB · Updates when you say so"
   },
   "Sync": {
     "source": {
@@ -2201,7 +2201,7 @@
       },
       "desktop": {
         "title": "Save State for Windows",
-        "body": "The app is free to install and to use with your account. When it opens, it looks for a newer version on GitHub and installs it. It runs on your computer with your permissions, and does there only what you ask of it: start a game, count your hours, download, back up or restore saves."
+        "body": "The app is free to install and to use with your account. It looks for newer versions on GitHub, and installs one when you say so. It runs on your computer with your permissions, and does there only what you ask of it: start a game, count your hours, download, back up or restore saves."
       },
       "downloads": {
         "title": "Downloads",

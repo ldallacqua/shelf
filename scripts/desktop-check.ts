@@ -610,6 +610,10 @@ try {
   if (await starting.isDisabled())
     pass('shows starting with Windows, which a debug build may not change')
   else fail('a debug build offers to change starting with Windows')
+  // A development build finds nothing newer, and talks to no one: the look itself is what is seen.
+  await shelf.getByRole('button', { name: 'Check for updates' }).click()
+  await shelf.getByText('You have the newest version.').waitFor({ timeout: 10_000 })
+  pass('looks for a newer version when asked, and says this is the newest')
   await shot('settings-app')
   await browserPage.goto(`${BASE_URL}/en/settings/app`)
   if (

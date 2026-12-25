@@ -24,9 +24,10 @@ steps it is built in.
    Windows warns the first time, since the installer is not signed (ADR 005): **More info**,
    then **Run anyway**. Then it asks nothing: a small window shows while it installs, for this
    Windows account only and without administrator, and Save State opens.
-   **It updates itself:** each time it starts, a small window looks for a newer version and
-   installs it before opening Save State. Left open, or in the tray, it also looks every hour: a
-   version it finds shows **Update** in Save State's header, and Restart and update installs it.
+   **It updates when you say so:** soon after it starts, and every hour while it is open or in the
+   tray, it looks for a newer version. One it finds shows **Update** in Save State's header, and
+   Restart and update installs it; so do the tray's menu and Settings, whose App page also looks at
+   once, with **Check for updates**. An app of 0.19.0 or before installs one by itself as it starts.
 2. **Create your shelf or sign in,** from the welcome the app opens on, with the same account as on the site.
    The app remembers it, as a browser does, for seven days after
    the last use.
@@ -125,7 +126,7 @@ desktop/
   Cargo.toml, build.rs   The Rust program, shelf-desktop
   tauri.conf.json        The app: name, identifier, window, installer
   capabilities/          What the local page may ask (Save State's origins get theirs in lib.rs)
-  splash/                The one local page, the splash: an update, then Save State, or "Save State can't
+  splash/                The one local page, the splash: opening Save State, or "Save State can't
                          be reached" with Try again. art/ is the mark on its lit shelf, by
                          `pnpm desktop:art`; fonts/ the site's (src/ui/fonts/README.md)
   installer/             The installer's template: Tauri's, with its pages taken out
@@ -375,16 +376,15 @@ the sample's 230 games, Bloodborne and two whose Steam apps this computer has in
 - [x] Tauri's updater (`tauri-plugin-updater`), reading
       `https://github.com/ldallacqua/shelf/releases/latest/download/latest.json`, installing in
       the installer's passive mode.
-- [x] The splash: a small window of the app's own, first at every start. It looks for an update
-      (a few seconds at most), downloads one showing how far, installs it and starts the new
-      version; then opens Save State in the main window, unseen until its page is there, and closes.
-      Save State not answering: it says so, with Try again and Close. A development build skips
-      the update.
+- [x] The splash: a small window of the app's own, first at every start. It opens Save State in the
+      main window, unseen until its page is there, and closes. Save State not answering: it says so,
+      with Try again and Close. (Until 0.19.0 it installed updates first.)
 - [x] The installer in one step: a template of our own (`desktop/installer/`), Tauri 2.12.4's
       without its pages. One small window like the splash while it installs, then Save State opens;
       an update runs the same.
-- [x] While it runs (9 Nov 2026): every hour, from half an hour after it starts, the app looks
-      and downloads; the header shows **Update**, whose Restart and update installs it
+- [x] By a button alone (25 Dec 2026, the owner: "não deixa o update automático mais. Coloca um botão"):
+      the splash no longer looks for an update nor installs one. The app looks 10 seconds after it starts
+      and every hour, and downloads; the header shows **Update**, whose Restart and update installs it
       (`desktop/src/updates.rs`). A development build looks for none: `SHELF_UPDATE_STAND_IN`
       names a version for a person to see the button, and installing it fails.
 - [x] `pnpm desktop:release`: from a clean `main`, builds the version `tauri.conf.json` names,
@@ -393,8 +393,8 @@ the sample's 230 games, Bloodborne and two whose Steam apps this computer has in
 - [x] Version 0.2.0, the first released. It is installed by hand once over 0.1.0, which has no
       updater; every later version arrives by itself.
 
-**Done when** the installer opens Save State without a click, and a newer release published is
-installed at the next start without one. Checked: the installer, built under another name so
+**Done when** the installer opens Save State without a click, and a newer release published shows
+**Update** in the header and is installed from it. Checked: the installer, built under another name so
 the owner's Save State was left alone, installs with no question, shows the splash's window (Save State's
 icon, "INSTALANDO O SHELF", the bar, in Windows' dark), and opens the app; `pnpm desktop:check`
 sees the splash open Save State and go, and say Save State can't be reached when nothing answers. An
@@ -619,7 +619,7 @@ the place changes, from a service too ([issue 170](https://github.com/ldallacqua
 | Windows says it protected the PC | The installer is not signed: More info, Run anyway |
 | "Save State can't be reached" | No internet, or the site is down: Try again when it is back |
 | Something on this computer still says Shelf | An app older than the rename: it takes the new name with its next update. Data folders (`com.ldallacqua.shelf`) and Shelf saves keep theirs (ADR 011) |
-| An update never arrives | The app looks at `latest.json` on this repository's latest release, for five seconds at each start: if GitHub is slow it goes on to Save State and tries the next time. A release whose signature is not made with the key in `.env.local` is refused by every installed app |
+| An update never arrives | The app looks at `latest.json` on this repository's latest release 10 seconds after it starts and every hour, or again after 5 minutes when it couldn't ask; it shows **Update** in the header, and installs nothing until that is pressed. A release whose signature is not made with the key in `.env.local` is refused by every installed app |
 | The key in `.env.local` is lost | Installed apps cannot be updated any more: make a new key, put its public half in `tauri.conf.json`, and install that version by hand once |
 | Play says the file is gone | The game moved or was uninstalled: Choose the file again |
 | Play shows while the game is open | Nothing ties what is running to the game: its launcher left, and the game is in another folder. Choose the game's own file instead of its launcher |

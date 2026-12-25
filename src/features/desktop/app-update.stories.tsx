@@ -22,6 +22,7 @@ const meta = {
     downloading: false,
     installing: 'no',
     onInstall: () => undefined,
+    onLater: () => undefined,
   },
 } satisfies Meta<typeof AppUpdateView>
 
@@ -31,5 +32,6 @@ type Story = StoryObj<typeof meta>
 export const Ready: Story = {}
 export const WithDownloadsUnderWay: Story = { args: { downloading: true } }
 export const Restarting: Story = { args: { installing: 'yes' } }
-export const SavesBeingBackedUp: Story = { args: { installing: 'busy' } }
+export const WaitingForSaves: Story = { args: { installing: 'waiting' } }
+export const SignedOut: Story = { args: { quiet: true } }
 export const CouldNot: Story = { args: { installing: 'failed' } }
