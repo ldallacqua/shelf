@@ -185,9 +185,13 @@ jobs:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: desktop
+          workspaces: |
+            desktop
+            desktop/installer/plugin
       - name: The Rust side's tests
         run: cargo test --manifest-path desktop/Cargo.toml --locked
+      - name: The tests of the installer's window
+        run: cargo test --manifest-path desktop/installer/plugin/Cargo.toml --lib --locked
 
   browsers:
     name: Browser tests · ${{ matrix.browser }}

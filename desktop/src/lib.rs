@@ -14,6 +14,7 @@ mod maximized;
 mod navigation;
 mod pads;
 mod processes;
+mod quit;
 mod real_debrid;
 mod running;
 mod saves;
@@ -195,10 +196,19 @@ async fn start(app: AppHandle, shelf: State<'_, Shelf>) -> Result<(), String> {
     })
     .await
     .unwrap_or(false);
-    if !answered {
-        return Err("unreachable".into());
+    let opened = if answered {
+        open_main(&app, url, page).map_err(|error| error.to_string())
+    } else {
+        Err("unreachable".into())
+    };
+    // Unseen until now, when the installer opened the app: it has something to say.
+    if opened.is_err()
+        && let Some(splash) = app.get_webview_window("splash")
+    {
+        let _ = splash.show();
+        let _ = splash.set_focus();
     }
-    open_main(&app, url, page).map_err(|error| error.to_string())
+    opened
 }
 
 /// The cookie the site sets beside a sign-in: that someone is signed in here, never who.
@@ -221,8 +231,9 @@ fn opens_at(shelf: &Url, signed_in: Option<bool>) -> Url {
     }
 }
 
-/// The splash, which asks `start`, which opens Shelf when it is time.
-fn open_splash(app: &AppHandle, shelf: Url) -> tauri::Result<()> {
+/// The splash, which asks `start`, which opens Shelf when it is time. Not `seen`, it does so behind
+/// the installer's window, and shows itself only if Shelf can't be reached, or takes too long.
+fn open_splash(app: &AppHandle, shelf: Url, seen: bool) -> tauri::Result<()> {
     let own = own_addresses(&shelf);
     let mut splash = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("index.html".into()))
         .title("Save State")
@@ -230,12 +241,20 @@ fn open_splash(app: &AppHandle, shelf: Url) -> tauri::Result<()> {
         .resizable(false)
         .maximizable(false)
         .decorations(false)
+        .visible(seen)
         .center()
         .on_navigation(move |url| navigation::decide(url, &own) == Decision::Stay);
     if let Some(dir) = data_dir() {
         splash = splash.data_directory(dir);
     }
-    splash.build()?;
+    let splash = splash.build()?;
+    if !seen {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(SHOW_AT_MOST).await;
+            // Closed by now, once Shelf is there: then there is nothing to show.
+            let _ = splash.show();
+        });
+    }
     Ok(())
 }
 
@@ -254,7 +273,7 @@ pub(crate) fn show_shelf(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let shelf = app.state::<Shelf>().0.clone();
-        if let Err(error) = open_splash(&app, shelf) {
+        if let Err(error) = open_splash(&app, shelf, true) {
             eprintln!("could not open Save State: {error}");
         }
     });
@@ -326,7 +345,7 @@ pub fn run() {
     // installed app, when it is open.
     #[cfg(not(debug_assertions))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
-        if !args.iter().any(|arg| arg == autostart::BACKGROUND) {
+        if !autostart::in_the_tray(&args) {
             show_shelf(app);
         }
     }));
@@ -561,6 +580,7 @@ pub fn run() {
             autostart::first_start(&folder);
             tray::add(app.handle())?;
             updates::watch(app.handle());
+            quit::listen(app.handle());
             // No script can press the tray's Quit either: `pnpm desktop:check` has the app quit the
             // same way once the file it names appears, to see what the page kept survive it.
             #[cfg(debug_assertions)]
@@ -575,10 +595,12 @@ pub fn run() {
             }
             watch::start(app.handle().clone());
 
-            // Started by Windows it stays in the tray, counting. Otherwise, the splash first.
-            let background = std::env::args().any(|arg| arg == autostart::BACKGROUND);
-            if !background {
-                open_splash(app.handle(), shelf)?;
+            // Started by Windows it stays in the tray, counting. Otherwise, the splash first, unseen
+            // when the installer's window is still there.
+            let args: Vec<String> = std::env::args().collect();
+            if !autostart::in_the_tray(&args) {
+                let installed = args.iter().any(|arg| arg == autostart::INSTALLED);
+                open_splash(app.handle(), shelf, !installed)?;
             }
             Ok(())
         })

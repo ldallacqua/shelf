@@ -6,7 +6,7 @@
  *
  *   dev     the app against the local server, rebuilt when its Rust changes
  *   build   the installer, a release build that opens production
- *   test    the Rust side's tests
+ *   test    the Rust side's tests, and the installer's window's
  */
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
@@ -21,7 +21,17 @@ const run = (program: string, args: string[], cwd = process.cwd()) =>
 
 switch (command) {
   case 'test':
-    process.exit(run('cargo', ['test', '--manifest-path', 'desktop/Cargo.toml', ...rest]))
+    // The app's, and those of the installer's window, a crate of its own.
+    process.exit(
+      run('cargo', ['test', '--manifest-path', 'desktop/Cargo.toml', ...rest]) ||
+        run('cargo', [
+          'test',
+          '--manifest-path',
+          'desktop/installer/plugin/Cargo.toml',
+          '--lib',
+          ...rest,
+        ]),
+    )
   case 'dev':
   case 'build':
     process.exit(

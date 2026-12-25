@@ -19,6 +19,8 @@ use crate::tracker::Tracker;
 const CHANGED: &str = "window.dispatchEvent(new Event('shelf:updates'))";
 /// How long after the app starts it first looks: Shelf's page comes first.
 const FIRST_LOOK: Duration = Duration::from_secs(10);
+/// How long after the installer opened it: what was just installed is the newest there is.
+const FIRST_LOOK_INSTALLED: Duration = LOOK_EVERY;
 /// How often it looks after that.
 const LOOK_EVERY: Duration = Duration::from_secs(60 * 60);
 /// How soon it looks again when it could not find out: started with Windows, the app may be up
@@ -154,7 +156,8 @@ pub fn watch(app: &AppHandle) {
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(FIRST_LOOK).await;
+        let installed = std::env::args().any(|arg| arg == crate::autostart::INSTALLED);
+        tokio::time::sleep(if installed { FIRST_LOOK_INSTALLED } else { FIRST_LOOK }).await;
         loop {
             let wait = if look(&app).await { LOOK_EVERY } else { LOOK_AGAIN };
             tokio::time::sleep(wait).await;
@@ -168,6 +171,13 @@ pub async fn look_now(app: &AppHandle) -> bool {
     look(app).await
 }
 
+/// Waits until no game's saves are being written.
+pub fn once_saves_are_kept(app: &AppHandle) {
+    while app.state::<Saves>().any_busy() {
+        std::thread::sleep(Duration::from_millis(500));
+    }
+}
+
 /// Installs what waits, asked from the tray: once no game's saves are being written, which the
 /// installer would cut short. Shelf opens when it could not, whose page offers it again.
 pub fn install_from_tray(app: &AppHandle) {
@@ -176,9 +186,7 @@ pub fn install_from_tray(app: &AppHandle) {
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        while app.state::<Saves>().any_busy() {
-            std::thread::sleep(Duration::from_millis(500));
-        }
+        once_saves_are_kept(&app);
         let updates = app.state::<Updates>();
         if let Err(error) = updates.install() {
             eprintln!("could not install the update: {error}");
