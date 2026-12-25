@@ -39,6 +39,8 @@ type Scene = {
   act?: (page: Page) => Promise<void>
   /** Why this scene logs an error on purpose (a refused password answers 401). */
   expectedErrors?: string
+  /** What the app's bridge answers in this scene, over the screen's own. */
+  answers?: Record<string, unknown>
 }
 type Screen = {
   name: string
@@ -47,6 +49,8 @@ type Screen = {
   scenes?: Scene[]
   /** Drawn as Save State for Windows shows it: a window with no Windows bar, and the app's bridge there. */
   app?: boolean
+  /** What that bridge answers, by command, for all of the screen's scenes; the rest it refuses. */
+  answers?: Record<string, unknown>
   /** For a page that answers 404 on purpose. */
   allowErrors?: boolean
 }
@@ -176,6 +180,46 @@ const settingsPages = [
   'download-sources',
   'download-services',
   'saves',
+]
+
+/** Presses the restart, which the faked app says has to wait for a game's saves. */
+const restart = async (page: Page) => {
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^(Restart and update|Reiniciar e atualizar)$/ })
+    .click()
+}
+
+/** An update as Settings and the header show it in the app, whose answers are made up here. */
+const ON_THIS = { version: '0.20.0', checkedAt: Date.now() - 12 * 60_000 }
+const WAITING_UPDATE = {
+  updates_now: { ...ON_THIS, state: 'ready', newer: '0.21.0' },
+  update_ready: { version: '0.21.0' },
+  downloads_now: [],
+}
+const updateScenes: Scene[] = [
+  { name: 'rest', answers: { updates_now: { ...ON_THIS, state: 'rest' }, update_ready: null } },
+  {
+    name: 'downloading',
+    answers: {
+      updates_now: { ...ON_THIS, state: 'downloading', newer: '0.21.0', percent: 42 },
+      update_ready: null,
+    },
+  },
+  { name: 'ready', answers: WAITING_UPDATE },
+  {
+    name: 'panel',
+    answers: WAITING_UPDATE,
+    act: async (page) => {
+      await page
+        .getByRole('banner')
+        .getByRole('button', { name: /^(Update|Atualizar)$/ })
+        .click()
+      await page.getByRole('dialog').waitFor()
+    },
+  },
+  { name: 'waiting', answers: WAITING_UPDATE, act: restart },
+  { name: 'failed', answers: { ...WAITING_UPDATE, install_update: null }, act: restart },
 ]
 
 /** Every screen the review knows, by the name docs/ui-review.md gives it. */
@@ -432,6 +476,7 @@ const screens: Screen[] = [
   { name: 'trophies', path: `${SHELF}/trophies` },
   { name: 'downloads', path: '/downloads' },
   { name: 'welcome', path: '/welcome', app: true },
+  { name: 'updates', path: '/settings/app', who: 'owner', app: true, scenes: updateScenes },
   { name: 'consent', path: '/consent' },
   { name: 'privacy', path: '/privacy' },
   { name: 'terms', path: '/terms' },
@@ -571,7 +616,13 @@ async function sessionFor(browser: Browser, who: Who, folder: string): Promise<S
   return { state, handle }
 }
 
-async function newContext(browser: Browser, combo: Combo, session: Session, app = false) {
+async function newContext(
+  browser: Browser,
+  combo: Combo,
+  session: Session,
+  app = false,
+  answers = {},
+) {
   const context = await browser.newContext({
     viewport: { width: combo.width, height: combo.height },
     colorScheme: combo.theme,
@@ -583,13 +634,14 @@ async function newContext(browser: Browser, combo: Combo, session: Session, app 
     window.localStorage.setItem('shelf:theme', theme)
   }, combo.theme)
   if (app) {
-    // What the app puts on a page before its scripts; every command it is asked is refused.
-    await context.addInitScript(() => {
-      Object.assign(window, {
-        __SHELF_WINDOW__: 'frameless',
-        __TAURI__: { core: { invoke: () => Promise.reject('failed') } },
-      })
-    })
+    // What the app puts on a page before its scripts; a command it has no answer for is refused.
+    await context.addInitScript((answers: Record<string, unknown>) => {
+      const invoke = (command: string) =>
+        command in answers
+          ? Promise.resolve(answers[command])
+          : Promise.reject(command === 'install_update' ? 'busy' : 'failed')
+      Object.assign(window, { __SHELF_WINDOW__: 'frameless', __TAURI__: { core: { invoke } } })
+    }, answers)
   }
   return context
 }
@@ -761,7 +813,10 @@ async function captureCombo(
   const shot: Shot = { name, pictures: [], errors: [] }
   let context: BrowserContext | undefined
   try {
-    context = await newContext(browser, combo, session, screen.app)
+    context = await newContext(browser, combo, session, screen.app, {
+      ...screen.answers,
+      ...scene.answers,
+    })
     const page = await context.newPage()
     page.on('console', (message) => {
       if (message.type() === 'error' && !screen.allowErrors) {

@@ -338,6 +338,55 @@ html:has(.library-empty:not([style*='display: none'] .library-empty)) .site-sear
 }
 
 /*
+ * In Shelf for Windows the window's own buttons lie over the header's end, and it may ask something
+ * of the person: an update, a saves folder out of reach (`data-asks`). What can be done elsewhere
+ * gives it the room: first the search, then words that have an icon beside them (`data-yields`), and
+ * last the name beside its mark, when both ask or one has more to say (`soon`). A search someone is
+ * typing in stays, since an update can come at any moment, and the rest gives way instead.
+ */
+@media (width < 72rem) {
+  html[data-window='frameless'] .site-search {
+    display: none;
+  }
+  html[data-window='frameless']
+    header:has([data-asks='soon'], [data-asks] ~ [data-asks])
+    [data-yields='name'] {
+    display: none;
+  }
+}
+@media (width < 80rem) {
+  /* Still the button's name, for who can't see it. */
+  html[data-window='frameless'] header:has([data-asks]) [data-yields=''] {
+    @apply sr-only;
+  }
+}
+@media (width < 90rem) {
+  html[data-window='frameless'] header:has([data-asks]) .site-search:not(:focus-within) {
+    display: none;
+  }
+  html[data-window='frameless']
+    header:has([data-asks]):has(.site-search:focus-within)
+    [data-yields] {
+    @apply sr-only;
+  }
+  html[data-window='frameless'] header:has([data-asks] ~ [data-asks]) [data-yields=''] {
+    @apply sr-only;
+  }
+}
+@media (width < 100rem) {
+  html[data-window='frameless']
+    header:has([data-asks] ~ [data-asks])
+    .site-search:not(:focus-within) {
+    display: none;
+  }
+  html[data-window='frameless']
+    header:has([data-asks] ~ [data-asks]):has(.site-search:focus-within)
+    [data-yields] {
+    @apply sr-only;
+  }
+}
+
+/*
  * The column every page sits in (features/shell/page.tsx), and the header's and footer's with
  * it. Where the library's filters stand beside it, the library takes more of a wide screen, so
  * from a 1080p screen up the shelves have more room beside the column than they had without it

@@ -13,6 +13,8 @@ struct Words {
     open: &'static str,
     /// Before the version that waits.
     update_to: &'static str,
+    /// While it waits for a game's saves: pressed, it is called off.
+    update_waits: &'static str,
     start_with_windows: &'static str,
     quit: &'static str,
 }
@@ -20,6 +22,7 @@ struct Words {
 const ENGLISH: Words = Words {
     open: "Open Save State",
     update_to: "Update to",
+    update_waits: "Updating after the backup. Cancel",
     start_with_windows: "Start with Windows",
     quit: "Quit, and stop counting hours",
 };
@@ -27,6 +30,7 @@ const ENGLISH: Words = Words {
 const PORTUGUESE: Words = Words {
     open: "Abrir o Save State",
     update_to: "Atualizar para a",
+    update_waits: "Atualiza depois do backup. Cancelar",
     start_with_windows: "Iniciar com o Windows",
     quit: "Sair e parar de contar horas",
 };
@@ -68,10 +72,18 @@ struct TrayMenu {
 /// A newer version waits: a line under Open installs it, which needs no page. It is the way out
 /// when Shelf's page can't open.
 pub fn update_ready(app: &AppHandle, version: &str) {
+    update_line(app, format!("{} {version}", words().update_to));
+}
+
+/// It was asked for, and waits for a game's saves to be written.
+pub fn update_waits(app: &AppHandle) {
+    update_line(app, words().update_waits.into());
+}
+
+fn update_line(app: &AppHandle, text: String) {
     let Some(tray) = app.try_state::<TrayMenu>() else {
         return;
     };
-    let text = format!("{} {version}", words().update_to);
     let mut line = tray.update.lock().unwrap();
     let shown = match line.as_ref() {
         Some(line) => line.set_text(text),

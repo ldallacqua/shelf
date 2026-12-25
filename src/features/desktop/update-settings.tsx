@@ -1,17 +1,17 @@
 'use client'
 
 import { useFormatter, useNow, useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { SettingsSection } from '@/features/settings/settings-section'
 import { Button } from '@/ui/button'
-import { cn } from '@/ui/cn'
-import { GhostText } from '@/ui/ghost'
+import { Ghost, GhostText } from '@/ui/ghost'
 import { Progress } from '@/ui/progress'
 
-import { RestartButton, WORKING } from './restart-button'
+import { RestartButton } from './restart-button'
 import {
   callOffRestart,
+  downloadsMoving,
   restartAndUpdate,
   updates,
   UPDATES_EVENT,
@@ -24,7 +24,8 @@ import {
 export type Asked = 'no' | 'newest' | 'failed'
 
 /** As wide as its longest words, so it keeps its place from one state to the next. */
-const WIDTH = 'min-w-44 max-sm:justify-self-start'
+const WIDTH = 'min-w-44'
+const ROW = 'grid max-w-xl gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start'
 
 /**
  * Updates of Shelf for Windows (ADR 005, section 9): this version, looking for a newer one now
@@ -34,6 +35,7 @@ export function UpdateSettingsView({
   standing,
   asked = 'no',
   installing = 'no',
+  moving = false,
   onLook,
   onInstall,
   onLater,
@@ -42,6 +44,8 @@ export function UpdateSettingsView({
   standing: Standing | 'old' | undefined
   asked?: Asked
   installing?: Installing
+  /** Whether a download or an extraction is under way, which the restart pauses. */
+  moving?: boolean
   onLook: () => void
   onInstall: () => void
   onLater: () => void
@@ -50,13 +54,20 @@ export function UpdateSettingsView({
   const update = useTranslations('AppUpdate')
   const format = useFormatter()
   const now = useNow({ updateInterval: 60_000 })
+  const button = useRef<HTMLButtonElement>(null)
 
   if (standing === undefined) {
     return (
       <SettingsSection title={t('title')} scope="device">
-        <div aria-hidden="true" className="grid max-w-xl gap-1">
-          <GhostText className="w-56 max-w-full" />
-          <GhostText className="w-80 max-w-full text-sm" />
+        <div aria-hidden="true" className={ROW}>
+          <div className="grid gap-1">
+            <GhostText className="w-56 max-w-full" />
+            <div className="text-sm">
+              <GhostText className="w-full" />
+              <GhostText className="w-2/3" />
+            </div>
+          </div>
+          <Ghost className="h-9 w-44" />
         </div>
       </SettingsSection>
     )
@@ -70,15 +81,14 @@ export function UpdateSettingsView({
   }
 
   const working = standing.state === 'looking' || standing.state === 'downloading'
+  const ready = standing.state === 'ready'
   const failed = asked === 'failed' && standing.state === 'rest'
   const said = () => {
     switch (standing.state) {
       case 'looking':
         return t('looking')
       case 'downloading':
-        return standing.percent === null
-          ? t('downloading', { version: standing.newer })
-          : t('downloadingShare', { version: standing.newer, percent: standing.percent })
+        return t('downloading', { version: standing.newer })
       case 'ready':
         return installing === 'waiting'
           ? update('waiting')
@@ -90,7 +100,7 @@ export function UpdateSettingsView({
 
   return (
     <SettingsSection title={t('title')} scope="device">
-      <div className="grid max-w-xl gap-x-6 gap-y-4 sm:grid-cols-[1fr_auto] sm:items-start">
+      <div className={ROW}>
         <div className="grid gap-1">
           <p className="font-medium">
             {t('version', { version: standing.version })}
@@ -107,14 +117,19 @@ export function UpdateSettingsView({
               </span>
             )}
           </p>
-          {/* Said once as it changes; a download's every percent would never stop. */}
-          <p
-            role="status"
-            aria-live={standing.state === 'downloading' ? 'off' : 'polite'}
-            className="text-sm text-pretty text-muted tabular-nums"
-          >
-            {failed ? null : said()}
-          </p>
+          {/* A download's percent is beside what is read out: read too, it would never stop. */}
+          <div className="text-sm text-pretty text-muted tabular-nums">
+            <span role="status">{failed ? null : said()}</span>
+            {standing.state === 'downloading' && standing.percent !== null ? (
+              <span aria-hidden="true">
+                {' · '}
+                {format.number(standing.percent / 100, { style: 'percent' })}
+              </span>
+            ) : null}
+          </div>
+          {ready && moving && installing !== 'waiting' ? (
+            <p className="text-sm text-pretty text-muted">{update('downloads')}</p>
+          ) : null}
           {standing.state === 'downloading' ? (
             <Progress
               value={standing.percent ?? undefined}
@@ -129,25 +144,28 @@ export function UpdateSettingsView({
             </p>
           ) : null}
         </div>
-        {standing.state === 'ready' ? (
-          <div className="flex flex-wrap gap-2 sm:flex-col">
-            <RestartButton installing={installing} onInstall={onInstall} className={WIDTH} />
-            {installing === 'waiting' ? (
-              <Button variant="ghost" size="sm" onClick={onLater}>
-                {update('later')}
-              </Button>
-            ) : null}
-          </div>
-        ) : (
-          <Button
-            size="sm"
-            aria-disabled={working || undefined}
-            onClick={working ? undefined : onLook}
-            className={cn(WIDTH, working && WORKING)}
-          >
-            {failed ? t('again') : t('check')}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-stretch gap-2 sm:flex-col">
+          <RestartButton
+            ref={button}
+            installing={installing}
+            onInstall={onInstall}
+            look={ready ? undefined : { words: failed ? t('again') : t('check'), working, onLook }}
+            className={WIDTH}
+          />
+          {ready && installing === 'waiting' ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                // This button goes with the wait it calls off.
+                button.current?.focus()
+                onLater()
+              }}
+            >
+              {update('later')}
+            </Button>
+          ) : null}
+        </div>
       </div>
     </SettingsSection>
   )
@@ -156,23 +174,38 @@ export function UpdateSettingsView({
 export function UpdateSettings() {
   const [standing, setStanding] = useState<Standing | 'old'>()
   const [asked, setAsked] = useState<Asked>('no')
+  const [moving, setMoving] = useState(false)
   const installing = useInstalling()
+  const checked = useRef<number | null>(null)
 
   useEffect(() => {
     let current = true
-    const read = () => {
-      updates
-        .now()
-        .then((answer) => current && setStanding(answer))
-        .catch(() => current && setStanding('old'))
+    const read = async () => {
+      try {
+        const answer = await updates.now()
+        if (!current) return
+        setStanding(answer)
+        // A look of the app's own found out since: what failed before it is over.
+        if (answer.checkedAt !== checked.current) {
+          checked.current = answer.checkedAt
+          setAsked((before) => (before === 'failed' ? 'no' : before))
+        }
+        if (answer.state !== 'ready') return
+        const under = await downloadsMoving()
+        if (current) setMoving(under)
+      } catch {
+        // Only an app that never answered is too old to.
+        if (current) setStanding((before) => before ?? 'old')
+      }
     }
-    read()
-    window.addEventListener(UPDATES_EVENT, read)
-    document.addEventListener('visibilitychange', read)
+    const reading = () => void read()
+    reading()
+    window.addEventListener(UPDATES_EVENT, reading)
+    document.addEventListener('visibilitychange', reading)
     return () => {
       current = false
-      window.removeEventListener(UPDATES_EVENT, read)
-      document.removeEventListener('visibilitychange', read)
+      window.removeEventListener(UPDATES_EVENT, reading)
+      document.removeEventListener('visibilitychange', reading)
     }
   }, [])
 
@@ -181,10 +214,13 @@ export function UpdateSettings() {
       standing={standing}
       asked={asked}
       installing={installing}
+      moving={moving}
       onLook={async () => {
         setAsked('no')
         try {
-          setStanding(await updates.look())
+          const found = await updates.look()
+          checked.current = found.checkedAt
+          setStanding(found)
           setAsked('newest')
         } catch {
           setAsked('failed')

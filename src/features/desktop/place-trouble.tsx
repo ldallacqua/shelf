@@ -2,7 +2,7 @@
 
 import { CloudAlertIcon, FolderXIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 
 import { Link, usePathname } from '@/i18n/navigation'
 import { Button } from '@/ui/button'
@@ -40,19 +40,28 @@ export const troubleOf = (place: SavePlace): Trouble | null => {
 export function PlaceTroubleView({ trouble }: { trouble: Trouble }) {
   const t = useTranslations('PlaceTrouble')
   const Icon = trouble.kind === 'away' ? FolderXIcon : CloudAlertIcon
+  const title = useId()
   const label = t(`${trouble.kind}.button`, { name: trouble.name })
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="secondary" size="sm" className="mx-1 self-center" aria-label={label}>
+        <Button
+          variant="secondary"
+          size="sm"
+          data-asks=""
+          className="mx-1 self-center"
+          aria-label={label}
+        >
           <Icon aria-hidden="true" />
           {/* The icon alone where the header is narrow: the button keeps its name. */}
-          <span className="hidden max-w-56 truncate lg:inline">{label}</span>
+          <span data-yields="" className="hidden max-w-56 truncate lg:inline">
+            {label}
+          </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="grid w-80 gap-3">
+      <PopoverContent align="end" aria-labelledby={title} className="grid w-80 gap-3">
         <div className="grid gap-1">
-          <p className="font-medium text-balance">
+          <p id={title} className="font-medium text-balance">
             {t(`${trouble.kind}.title`, { name: trouble.name })}
           </p>
           <p className="text-sm text-pretty break-words text-muted">

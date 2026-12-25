@@ -44,7 +44,9 @@ export function Header({ add }: { add?: AddActions }) {
           className="-ml-1 flex items-center gap-2 self-center rounded-control px-1 py-1 title text-lg"
         >
           <LogoMark />
-          <span className="whitespace-nowrap max-[22rem]:hidden">{meta('siteName')}</span>
+          <span data-yields="name" className="whitespace-nowrap max-[22rem]:hidden">
+            {meta('siteName')}
+          </span>
         </Link>
 
         <nav aria-label={t('mainNav')} className="ml-4 hidden md:block">
