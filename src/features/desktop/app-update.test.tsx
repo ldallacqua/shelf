@@ -120,6 +120,15 @@ describe('an update, ready in the app', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t update/)
   })
 
+  it('stays shut on the page that says it by itself', async () => {
+    window.history.replaceState(null, '', '/en/settings/app')
+    renderWithIntl(<AppUpdate />)
+    await screen.findByRole('button', { name: 'Update' })
+    act(() => void window.dispatchEvent(new Event('shelf:update-failed')))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    window.history.replaceState(null, '', '/')
+  })
+
   it('calls the wait off with Later', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     install = () => Promise.reject('busy')

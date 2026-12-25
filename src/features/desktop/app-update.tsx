@@ -119,7 +119,8 @@ function Asking() {
     // Asked from the tray, where nothing can say why it did not go in.
     const failed = () => {
       updateFailed()
-      setOpen(true)
+      // Settings' own Updates says it already, and twice is once too many to hear.
+      if (!location.pathname.endsWith('/settings/app')) setOpen(true)
     }
     window.addEventListener(UPDATES_EVENT, quietly)
     window.addEventListener(UPDATE_FAILED_EVENT, failed)
