@@ -1,7 +1,7 @@
-//! Updates found while the app runs (ADR 005, section 9). The splash looks at every start, but
-//! closed to the tray the app may run for days: so it also looks now and then, downloads what it
-//! finds, and keeps it until the owner says when, from Shelf's page. Installing ends the app, and
-//! the installer opens the new version.
+//! Updates (ADR 005, section 9). The app looks for one soon after it starts and every hour after,
+//! since closed to the tray it may run for days, downloads what it finds, and keeps it until the
+//! owner says when, from Shelf's page: nothing is ever installed without that. Installing ends the
+//! app, and the installer opens the new version.
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -12,10 +12,13 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::tracker::Tracker;
 
-/// How long after the app starts it first looks: the splash has just done so.
-const FIRST_LOOK: Duration = Duration::from_secs(30 * 60);
+/// How long after the app starts it first looks: Shelf's page comes first.
+const FIRST_LOOK: Duration = Duration::from_secs(10);
 /// How often it looks after that.
 const LOOK_EVERY: Duration = Duration::from_secs(60 * 60);
+/// How soon it looks again when it could not find out: started with Windows, the app may be up
+/// before the network is.
+const LOOK_AGAIN: Duration = Duration::from_secs(5 * 60);
 /// How long GitHub has to say whether there is one.
 const CHECK_AT_MOST: Duration = Duration::from_secs(30);
 /// How long the update may take to arrive: nobody waits on it.
@@ -83,19 +86,16 @@ pub fn watch(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FIRST_LOOK).await;
         loop {
-            look(&app).await;
-            tokio::time::sleep(LOOK_EVERY).await;
+            let wait = if look(&app).await { LOOK_EVERY } else { LOOK_AGAIN };
+            tokio::time::sleep(wait).await;
         }
     });
 }
 
-/// One look: a newer version is downloaded and kept. One already kept is not looked past; the
-/// next start takes whatever is newest.
-async fn look(app: &AppHandle) {
+/// One look: a newer version is downloaded and kept, in place of an older one kept before, so the
+/// owner's one restart always leads to the newest. Whether it could find out.
+async fn look(app: &AppHandle) -> bool {
     let updates = app.state::<Updates>();
-    if updates.0.lock().unwrap().is_some() {
-        return;
-    }
     let ending = app.clone();
     let Ok(updater) = app
         .updater_builder()
@@ -108,19 +108,29 @@ async fn look(app: &AppHandle) {
         })
         .build()
     else {
-        return;
+        return false;
     };
     let update = match tokio::time::timeout(CHECK_AT_MOST, updater.check()).await {
         Ok(Ok(Some(update))) => update,
-        Ok(Ok(None)) | Err(_) => return,
+        Ok(Ok(None)) => return true,
+        Err(_) => return false,
         Ok(Err(error)) => {
             eprintln!("could not look for an update: {error}");
-            return;
+            return false;
         }
     };
+    if updates.ready().is_some_and(|kept| kept.version == update.version) {
+        return true;
+    }
     match update.download(|_, _| {}, || {}).await {
-        Ok(bytes) => *updates.0.lock().unwrap() = Some(Ready { update, bytes }),
-        Err(error) => eprintln!("could not download the update: {error}"),
+        Ok(bytes) => {
+            *updates.0.lock().unwrap() = Some(Ready { update, bytes });
+            true
+        }
+        Err(error) => {
+            eprintln!("could not download the update: {error}");
+            false
+        }
     }
 }
 
