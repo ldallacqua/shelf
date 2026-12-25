@@ -424,6 +424,8 @@ pub fn run() {
             commands::read_source_again,
             commands::read_all_sources,
             commands::reading_all_sources,
+            commands::reading_source,
+            commands::stop_reading_source,
             commands::deliver_source,
             commands::remove_source,
             commands::search_sources,
@@ -493,6 +495,8 @@ pub fn run() {
                     .permission("allow-read-source-again")
                     .permission("allow-read-all-sources")
                     .permission("allow-reading-all-sources")
+                    .permission("allow-reading-source")
+                    .permission("allow-stop-reading-source")
                     .permission("allow-remove-source")
                     .permission("allow-search-sources")
                     .permission("allow-start-download")
@@ -550,6 +554,7 @@ pub fn run() {
                 reader
             })?;
             app.manage(source_window::SourceWindow::default());
+            app.manage(sources::Waited::default());
             app.manage(Shelf(shelf.clone()));
             let folder = match data_dir() {
                 Some(dir) => dir,

@@ -195,6 +195,11 @@ const allReadSchema = z.object({ read: z.number(), failed: z.number(), stopped: 
 /** How a Read all ended. */
 export type AllRead = z.infer<typeof allReadSchema>
 
+const arrivedSchema = z.object({ done: z.number(), total: z.number().nullable() })
+
+/** How much of a source has arrived, in bytes, and how much there is when its address says. */
+export type Arrived = z.infer<typeof arrivedSchema>
+
 export const sources = {
   list: async (): Promise<Source[]> => z.array(sourceSchema).parse(await call('download_sources')),
   /**
@@ -220,6 +225,13 @@ export const sources = {
   /** How far along that is, or null. Throws on an app too old to do it. */
   readingAll: async (): Promise<ReadingAll | null> =>
     readingAllSchema.nullable().parse(await call('reading_all_sources')),
+  /** How much of the one being read has arrived, or null. Throws on an app of 0.19.1 or before. */
+  arrived: async (): Promise<Arrived | null> =>
+    arrivedSchema.nullable().parse(await call('reading_source')),
+  /** Stops what is being read, a Read all included. Throws on an app of 0.19.1 or before, which goes on. */
+  stop: async (): Promise<void> => {
+    await call('stop_reading_source')
+  },
   remove: async (id: string): Promise<void> => {
     await call('remove_source', { id })
   },

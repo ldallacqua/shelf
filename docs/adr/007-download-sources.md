@@ -55,7 +55,12 @@ What was read, 1 Nov 2026:
    in it, and no loopback or private address written out. A redirect passes the same rule. A
    development build may also read `http` on this computer, for `pnpm desktop:check`. A name that resolves
    to a private address is not caught.
-7. **What is read is checked, and kept short.** At most 200 MB, two minutes, five redirects. No `name`
+7. **What is read is checked, and kept short.** At most 200 MB, fifteen minutes, ninety seconds with nothing
+   arriving, five redirects. It was two minutes in all until 25 Dec 2026, when the owner's page seemed stuck on
+   "Reading…": the list's site, tried twice, answered with an error after 78 seconds, and had sent 470 KB of an
+   unfinished list after 115. Slow is no reason to give up, so what ends a reading is silence, or the person:
+   the page says how much has arrived, and Cancel stops it. An app of 0.19.1 or before can't stop one, so there
+   the page only stops waiting, and says so. No `name`
    or no list of `downloads` is not a source, and says so. One bad item is left out and counted, rather than
    losing the rest: hand-made files have them, and `uploadDate` and `fileSize` may be missing. A link that is
    neither `https` nor a `magnet:` with a hash is dropped: plain `http` has no check at all, since the

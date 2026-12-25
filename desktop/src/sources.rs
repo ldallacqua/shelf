@@ -7,6 +7,7 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -14,7 +15,10 @@ use url::{Host, Url};
 
 /// The most a source may be: the largest seen are a few dozen megabytes.
 pub const MOST_BYTES: u64 = 200 * 1024 * 1024;
-const MOST_TIME: Duration = Duration::from_secs(120);
+const MOST_TIME: Duration = Duration::from_secs(15 * 60);
+/// How long with nothing arriving before a reading gives up. Slow is no reason to: some addresses take a
+/// minute to begin, and minutes to send a few megabytes.
+const MOST_SILENCE: Duration = Duration::from_secs(90);
 const MOST_CONNECTING: Duration = Duration::from_secs(15);
 const MOST_REDIRECTS: usize = 5;
 /// How long after a good reading a source is read again, in milliseconds.
@@ -236,8 +240,79 @@ pub enum Reading {
     },
 }
 
+/// How much of a file is here, and how much there is, when the address says.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Arrived {
+    pub done: u64,
+    pub total: Option<u64>,
+}
+
+/// The reading a person is waiting for: how much has arrived, and their word to stop.
+#[derive(Default)]
+pub struct Waited {
+    /// Whose it is, so that one just stopped doesn't clear the next one's.
+    arrived: Mutex<Option<(u64, Arrived)>>,
+    began: AtomicU64,
+    /// Sent at each stop. A reading hears those said since it began, so none is lost to the next.
+    stops: tokio::sync::watch::Sender<()>,
+}
+
+/// Whether the person has said to stop since something began.
+pub struct Stops(tokio::sync::watch::Receiver<()>);
+
+impl Stops {
+    pub fn said(&self) -> bool {
+        self.0.has_changed().unwrap_or(false)
+    }
+}
+
+impl Waited {
+    /// Nothing while none is going, and while a window has it, where the person sees it themselves.
+    pub fn arrived(&self) -> Option<Arrived> {
+        self.arrived.lock().unwrap().map(|(_, arrived)| arrived)
+    }
+
+    /// Stops what is going. With nothing going it does nothing.
+    pub fn stop(&self) {
+        self.stops.send_replace(());
+    }
+
+    pub fn stops(&self) -> Stops {
+        Stops(self.stops.subscribe())
+    }
+
+    /// Reads as `read` does, until it ends or the person says to stop, which is `Closed`.
+    pub async fn read(
+        &self,
+        url: &Url,
+        etag: Option<&str>,
+        version: &str,
+    ) -> Result<Reading, Refusal> {
+        let mut stops = self.stops();
+        let id = self.began.fetch_add(1, Ordering::Relaxed);
+        let tell = |arrived| *self.arrived.lock().unwrap() = Some((id, arrived));
+        tell(Arrived::default());
+        let ended = tokio::select! {
+            read = read_within(url, etag, version, MOST_SILENCE, tell) => read,
+            _ = stops.0.changed() => Err(Refusal::Closed),
+        };
+        self.arrived.lock().unwrap().take_if(|(whose, _)| *whose == id);
+        ended
+    }
+}
+
 /// Reads an address, keeping to the limits, and following only redirects that pass `allowed`.
 pub async fn read(url: &Url, etag: Option<&str>, version: &str) -> Result<Reading, Refusal> {
+    read_within(url, etag, version, MOST_SILENCE, |_| ()).await
+}
+
+async fn read_within(
+    url: &Url,
+    etag: Option<&str>,
+    version: &str,
+    silence: Duration,
+    tell: impl Fn(Arrived),
+) -> Result<Reading, Refusal> {
     if !allowed(url) {
         return Err(Refusal::Invalid);
     }
@@ -245,6 +320,7 @@ pub async fn read(url: &Url, etag: Option<&str>, version: &str) -> Result<Readin
         .user_agent(format!("Shelf/{version}"))
         .redirect(redirects())
         .connect_timeout(MOST_CONNECTING)
+        .read_timeout(silence)
         .timeout(MOST_TIME)
         .build()
         .map_err(|_| Refusal::Failed)?;
@@ -277,6 +353,7 @@ pub async fn read(url: &Url, etag: Option<&str>, version: &str) -> Result<Readin
         .get(reqwest::header::ETAG)
         .and_then(|value| value.to_str().ok())
         .map(str::to_string);
+    let total = response.content_length();
     // The length it says may not be the length it sends.
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|error| why_not(&error))? {
@@ -284,6 +361,10 @@ pub async fn read(url: &Url, etag: Option<&str>, version: &str) -> Result<Readin
             return Err(Refusal::Large);
         }
         bytes.extend_from_slice(&chunk);
+        tell(Arrived {
+            done: bytes.len() as u64,
+            total,
+        });
     }
     Ok(Reading::Read { bytes, etag })
 }
@@ -750,6 +831,102 @@ mod tests {
     use std::net::TcpListener;
 
     const MADE_UP: &str = include_str!("../../fixtures/sources/hydra-format.json");
+
+    /// An address that answers with `first` of the made-up source, and the rest `after` that.
+    fn slow_address(first: usize, after: Duration) -> Url {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 2048]);
+            let body = MADE_UP.as_bytes();
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(&body[..first]);
+            let _ = stream.flush();
+            std::thread::sleep(after);
+            let _ = stream.write_all(&body[first..]);
+        });
+        Url::parse(&format!("http://127.0.0.1:{port}/source.json")).unwrap()
+    }
+
+    #[test]
+    fn a_slow_address_says_how_much_has_arrived_and_is_read_whole() {
+        let url = slow_address(10, Duration::from_millis(400));
+        let waited = Waited::default();
+        let (read, meanwhile) = tauri::async_runtime::block_on(async {
+            tokio::join!(waited.read(&url, None, "0"), async {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                waited.arrived()
+            })
+        });
+        let total = Some(MADE_UP.len() as u64);
+        assert_eq!(meanwhile, Some(Arrived { done: 10, total }));
+        assert!(matches!(read, Ok(Reading::Read { bytes, .. }) if bytes == MADE_UP.as_bytes()));
+        assert_eq!(waited.arrived(), None);
+    }
+
+    #[test]
+    fn a_reading_stops_when_the_person_says_and_the_next_begins_anew() {
+        let waited = Waited::default();
+        waited.stop();
+        let url = slow_address(10, Duration::from_secs(5));
+        let began = std::time::Instant::now();
+        let (read, ()) = tauri::async_runtime::block_on(async {
+            tokio::join!(waited.read(&url, None, "0"), async {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                assert!(waited.arrived().is_some());
+                waited.stop();
+            })
+        });
+        assert_eq!(read, Err(Refusal::Closed));
+        assert!(began.elapsed() < Duration::from_secs(4));
+        assert_eq!(waited.arrived(), None);
+    }
+
+    #[test]
+    fn a_reading_begun_right_after_a_stop_goes_on_and_the_one_before_ends() {
+        let waited = Waited::default();
+        let (first, second) = (
+            slow_address(10, Duration::from_secs(5)),
+            slow_address(10, Duration::from_millis(400)),
+        );
+        let (first, second) = tauri::async_runtime::block_on(async {
+            tokio::join!(waited.read(&first, None, "0"), async {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                waited.stop();
+                waited.read(&second, None, "0").await
+            })
+        });
+        assert_eq!(first, Err(Refusal::Closed));
+        assert!(matches!(second, Ok(Reading::Read { .. })));
+    }
+
+    #[test]
+    fn a_stop_is_heard_by_what_began_before_it_alone() {
+        let waited = Waited::default();
+        let before = waited.stops();
+        assert!(!before.said());
+        waited.stop();
+        assert!(before.said());
+        assert!(!waited.stops().said());
+    }
+
+    #[test]
+    fn an_address_that_goes_silent_is_given_up_on() {
+        let url = slow_address(10, Duration::from_secs(5));
+        let read = tauri::async_runtime::block_on(read_within(
+            &url,
+            None,
+            "0",
+            Duration::from_millis(200),
+            |_| (),
+        ));
+        assert_eq!(read, Err(Refusal::Slow));
+    }
 
     fn folder(name: &str) -> PathBuf {
         let folder =

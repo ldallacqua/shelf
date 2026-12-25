@@ -877,6 +877,7 @@ try {
   const madeUpFile = randomBytes(4 * 1024 * 1024)
   const half = madeUpFile.length / 2
   const ranges: string[] = []
+  let slowLeft = false
   const source = createServer((request, response) => {
     const { port } = source.address() as AddressInfo
     if (request.url === '/source.json') {
@@ -900,6 +901,11 @@ try {
           ],
         }),
       )
+    } else if (request.url === '/slow.json') {
+      // Some of it, and then nothing: slow for as long as someone waits.
+      response.setHeader('content-length', 3_000_000)
+      response.write('{"name": "Made-up slow source",'.padEnd(100_000))
+      response.on('close', () => (slowLeft = true))
     } else if (request.url === '/asks-a-browser.json') {
       // As an address behind a browser check: the app is turned away, and a window passes by itself here,
       // where a real one would have the person answer. Large, as a real list is.
@@ -969,6 +975,20 @@ try {
     await shelf.getByRole('button', { name: 'Remove source' }).click()
     await shelf.getByText('No sources yet.').waitFor({ timeout: 10_000 })
     pass('removes it, after asking')
+
+    await field.fill(`http://127.0.0.1:${port}/slow.json`)
+    await add.click()
+    await shelf
+      .getByText(/still sending its list: .* of 2\.9 MB so far/)
+      .waitFor({ timeout: 20_000 })
+    pass('says how much of a slow source has arrived')
+    await shot('download-sources-slow')
+    await shelf.getByRole('button', { name: 'Cancel' }).click()
+    await shelf.getByRole('status').getByText('Stopped. Nothing was added.').waitFor()
+    await until('The slow reading ending', 5, () => Promise.resolve(slowLeft))
+    if ((await field.inputValue()).endsWith('/slow.json'))
+      pass('Cancel ends the reading, and keeps the address')
+    else fail('Cancel lost the address')
 
     await shelf.getByRole('button', { name: 'From a saved file' }).click()
     const saved = shelf.locator('article').filter({ hasText: 'From a file: hydra-format.json' })

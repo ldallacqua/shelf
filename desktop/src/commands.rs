@@ -23,7 +23,7 @@ use crate::running::{self, GameView, Games, Launch, Rules, SteamGame, Target};
 use crate::saves::{self, Caps, Checked, Refusal as SaveRefusal, Saves};
 use crate::shortcut::{self, Pointed};
 use crate::source_window::{self, ReadingAll, SourceWindow};
-use crate::sources::{self, Reading, Source, Sources};
+use crate::sources::{self, Arrived, Reading, Source, Sources, Waited};
 use crate::steam;
 use crate::tracker::{Session, Tracker};
 use crate::updates::{ReadyView, Updates};
@@ -603,7 +603,10 @@ async fn read_as_asked(
     ask: &str,
 ) -> Result<Reading, sources::Refusal> {
     let version = app.package_info().version.to_string();
-    match sources::read(url, etag, &version).await {
+    let waited = app.state::<Waited>();
+    let stops = waited.stops();
+    match waited.read(url, etag, &version).await {
+        Err(sources::Refusal::Browser) if stops.said() => Err(sources::Refusal::Closed),
         Err(sources::Refusal::Browser) => {
             let reader = app.state::<SourceWindow>();
             let bytes = reader.read(app, url, ask).await?;
@@ -729,7 +732,7 @@ pub async fn read_source_again(
 pub struct AllRead {
     read: usize,
     failed: usize,
-    /// The person closed a window, so the rest weren't read.
+    /// The person closed a window or said to stop, so the rest weren't read.
     stopped: bool,
 }
 
@@ -742,6 +745,7 @@ pub async fn read_all_sources(
     ask: String,
     kept: State<'_, Sources>,
     reader: State<'_, SourceWindow>,
+    waited: State<'_, Waited>,
 ) -> Result<AllRead, sources::Refusal> {
     let list: Vec<Source> = kept
         .all()
@@ -758,6 +762,7 @@ pub async fn read_all_sources(
             total: list.len(),
         });
     }
+    let stops = waited.stops();
     let ask = short(&ask);
     let mut outcome = AllRead {
         read: 0,
@@ -765,6 +770,11 @@ pub async fn read_all_sources(
         stopped: false,
     };
     for (at, source) in list.iter().enumerate() {
+        // Said between two of them, none of them would hear it.
+        if stops.said() {
+            outcome.stopped = true;
+            break;
+        }
         *reader.reading_all.lock().unwrap() = Some(ReadingAll {
             done: at,
             total: list.len(),
@@ -799,6 +809,19 @@ pub async fn read_all_sources(
 #[tauri::command]
 pub fn reading_all_sources(reader: State<'_, SourceWindow>) -> Option<ReadingAll> {
     *reader.reading_all.lock().unwrap()
+}
+
+/// How much has arrived of the source being read, for a page to say that a slow one is on its way.
+#[tauri::command]
+pub fn reading_source(waited: State<'_, Waited>) -> Option<Arrived> {
+    waited.arrived()
+}
+
+/// Stops the reading the person is waiting for, and a Read all with it. Its window closes too.
+#[tauri::command]
+pub fn stop_reading_source(waited: State<'_, Waited>, reader: State<'_, SourceWindow>) {
+    waited.stop();
+    reader.stop();
 }
 
 /// A page in the window that reads a source hands over what the address showed. Asked of that window

@@ -59,6 +59,11 @@ impl SourceWindow {
         self.end(Ended::Delivered(text));
     }
 
+    /// The person said to stop, on Shelf's page: as if they had closed the window.
+    pub fn stop(&self) {
+        self.end(Ended::Closed);
+    }
+
     fn end(&self, ended: Ended) {
         if let Some(waiting) = self.waiting.lock().unwrap().take() {
             let _ = waiting.send(ended);

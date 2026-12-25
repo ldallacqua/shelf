@@ -25,6 +25,8 @@ fn main() {
             "read_source_again",
             "read_all_sources",
             "reading_all_sources",
+            "reading_source",
+            "stop_reading_source",
             "deliver_source",
             "remove_source",
             "search_sources",

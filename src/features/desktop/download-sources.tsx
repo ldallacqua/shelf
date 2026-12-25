@@ -1,8 +1,17 @@
 'use client'
 
-import { DownloadIcon, FileUpIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
+import { DownloadIcon, FileUpIcon, PlusIcon, RefreshCwIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { useFormatter, useNow, useTranslations } from 'next-intl'
-import { type FormEvent, useCallback, useEffect, useId, useState } from 'react'
+import {
+  type FormEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { SECTIONS, SectionHead, titleClass } from '@/features/settings/settings-section'
 import { Link } from '@/i18n/navigation'
@@ -14,7 +23,9 @@ import { Loading } from '@/ui/ghost'
 
 import { AppWords } from './app-words'
 import { SourceCardGhost } from './download-sources-ghost'
+import { sizeOf } from './size'
 import {
+  type Arrived,
   type ReadingAll,
   type Source,
   type SourceRefusal,
@@ -24,26 +35,80 @@ import {
 
 /** How often a page asks how far along Read all is. */
 const LOOK_EVERY = 1000
+/** How long a reading goes before the page says it is still at it: most take a second or two. */
+const SLOW_AFTER = 5000
 
 /** Said after an action, in the section it belongs to. */
 export type SourcesSaid = { tone: 'done' | 'trouble'; text: string }
 
+/** A reading that is taking long, and how much of it is here, from an app that says. */
+export type Slow = { arrived?: Arrived | undefined }
+
+/** At work, a button keeps the keyboard's focus and does nothing. */
+const WORKING = 'aria-disabled:pointer-events-none aria-disabled:opacity-50'
+
+/** That a reading goes on: no bar, as an app of before can't fill one. */
+function useSlowWords(slow: Slow | undefined) {
+  const t = useTranslations('DownloadSources')
+  const format = useFormatter()
+  if (!slow) return null
+  if (!slow.arrived?.done) return t('still')
+  const done = sizeOf(format, slow.arrived.done)
+  return slow.arrived.total === null
+    ? t('arrived', { done })
+    : t('arrivedOf', { done, total: sizeOf(format, slow.arrived.total) })
+}
+
+/** Goes with the reading it ends, however that ends, and hands the keyboard's focus to `back`. */
+function Cancel({
+  size,
+  back,
+  onCancel,
+}: {
+  size?: 'sm'
+  back: RefObject<HTMLElement | null>
+  onCancel: () => void
+}) {
+  const t = useTranslations('DownloadSources')
+  const button = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const drawn = button.current
+    const next = back.current
+    return () => {
+      if (drawn && document.activeElement === drawn) next?.focus()
+    }
+  }, [back])
+  return (
+    <Button ref={button} variant="secondary" size={size} onClick={onCancel}>
+      <XIcon aria-hidden="true" />
+      {t('cancel')}
+    </Button>
+  )
+}
+
 function SourceCard({
   source,
   reading,
+  slow,
   disabled,
   onReadAgain,
   onRemove,
+  onCancel,
 }: {
   source: Source
   reading: boolean
+  slow: Slow | undefined
   disabled: boolean
   onReadAgain: () => void
   onRemove: () => void
+  /** Offered while it is read from its address. */
+  onCancel: (() => void) | undefined
 }) {
   const t = useTranslations('DownloadSources')
   const format = useFormatter()
   const now = useNow({ updateInterval: 60_000 })
+  const again = useRef<HTMLButtonElement>(null)
+  const slowWords = useSlowWords(slow)
 
   return (
     <article className="grid gap-4 rounded-panel border border-line bg-surface p-5">
@@ -71,8 +136,8 @@ function SourceCard({
         ) : null}
         <div>
           <dt className="sr-only">{t('readLabel')}</dt>
-          <dd className="text-muted">
-            {t('read', { when: format.relativeTime(new Date(source.readAt), now) })}
+          <dd className={cn('text-muted tabular-nums', onCancel && 'min-h-[2lh]')}>
+            {slowWords ?? t('read', { when: format.relativeTime(new Date(source.readAt), now) })}
           </dd>
           {source.trouble ? (
             <dd className="mt-1 text-pretty">
@@ -82,22 +147,35 @@ function SourceCard({
         </div>
       </dl>
       <div className="flex flex-wrap gap-3">
-        <Button size="sm" variant="secondary" disabled={disabled} onClick={onReadAgain}>
+        <Button
+          ref={again}
+          size="sm"
+          variant="secondary"
+          disabled={disabled && !reading}
+          aria-disabled={reading || undefined}
+          className={WORKING}
+          onClick={reading ? undefined : onReadAgain}
+        >
           <RefreshCwIcon aria-hidden="true" />
           {reading ? t('reading') : source.file !== null ? t('chooseAgain') : t('readAgain')}
         </Button>
-        <Confirm
-          title={t('removeTitle', { name: source.name })}
-          description={t('removeBody')}
-          confirm={t('removeConfirm')}
-          cancel={t('removeCancel')}
-          onConfirm={onRemove}
-        >
-          <Button size="sm" variant="ghost" disabled={disabled}>
-            <Trash2Icon aria-hidden="true" />
-            {t('remove')}
-          </Button>
-        </Confirm>
+        {onCancel ? (
+          <Cancel key="cancel" size="sm" back={again} onCancel={onCancel} />
+        ) : (
+          <Confirm
+            key="remove"
+            title={t('removeTitle', { name: source.name })}
+            description={t('removeBody')}
+            confirm={t('removeConfirm')}
+            cancel={t('removeCancel')}
+            onConfirm={onRemove}
+          >
+            <Button size="sm" variant="ghost" disabled={disabled}>
+              <Trash2Icon aria-hidden="true" />
+              {t('remove')}
+            </Button>
+          </Confirm>
+        )}
       </div>
     </article>
   )
@@ -108,12 +186,16 @@ export function DownloadSourcesView({
   list,
   address,
   adding = false,
+  picking = false,
   reading,
+  slow,
   said,
   invalid = false,
   readingAll,
   canReadAll = false,
+  canStopAll = false,
   onReadAll = () => undefined,
+  onCancel = () => undefined,
   onAddress,
   onAdd,
   onAddFile,
@@ -124,8 +206,12 @@ export function DownloadSourcesView({
   list: readonly Source[] | undefined
   address: string
   adding?: boolean
+  /** Windows' picker is open: closing it is the way out. */
+  picking?: boolean
   /** The source being read again. */
   reading?: string | undefined
+  /** What is being read is taking long. */
+  slow?: Slow | undefined
   said?: SourcesSaid | undefined
   /** What was said is about the address in the field. */
   invalid?: boolean
@@ -133,7 +219,11 @@ export function DownloadSourcesView({
   readingAll?: ReadingAll | undefined
   /** Whether this app can do it, and has an address to read. */
   canReadAll?: boolean
+  /** Whether this app can stop one going. */
+  canStopAll?: boolean
   onReadAll?: () => void
+  /** Ends the reading there is. */
+  onCancel?: () => void
   onAddress: (address: string) => void
   onAdd: () => void
   onAddFile: () => void
@@ -143,6 +233,11 @@ export function DownloadSourcesView({
   const t = useTranslations('DownloadSources')
   const warningId = useId()
   const saidId = useId()
+  const field = useRef<HTMLInputElement>(null)
+  const allButton = useRef<HTMLButtonElement>(null)
+  const slowWords = useSlowWords(slow)
+  const cancellable = adding && !picking
+  const done = said?.tone === 'done'
   const busy = adding || reading !== undefined || readingAll !== undefined
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -165,6 +260,7 @@ export function DownloadSourcesView({
         <label className="grid gap-1.5 text-sm font-medium">
           {t('address')}
           <Input
+            ref={field}
             name="source"
             type="url"
             inputMode="url"
@@ -183,29 +279,45 @@ export function DownloadSourcesView({
           {t('warning')}
         </p>
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" variant="secondary" disabled={busy || address.trim() === ''}>
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={!cancellable && (busy || address.trim() === '')}
+            aria-disabled={cancellable || undefined}
+            className={WORKING}
+          >
             <PlusIcon aria-hidden="true" />
             {adding ? t('adding') : t('add')}
           </Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={onAddFile}>
-            <FileUpIcon aria-hidden="true" />
-            {t('addFile')}
-          </Button>
+          {cancellable ? (
+            <Cancel key="cancel" back={field} onCancel={onCancel} />
+          ) : (
+            <Button key="file" type="button" variant="ghost" disabled={busy} onClick={onAddFile}>
+              <FileUpIcon aria-hidden="true" />
+              {t('addFile')}
+            </Button>
+          )}
         </div>
       </form>
-      {said ? (
+      {said?.tone === 'trouble' ? (
         <p
           id={saidId}
-          role={said.tone === 'trouble' ? 'alert' : 'status'}
-          className={
-            said.tone === 'trouble'
-              ? 'max-w-xl rounded-control border border-line-strong px-4 py-3 text-sm'
-              : 'text-sm text-muted'
-          }
+          role="alert"
+          className="max-w-xl rounded-control border border-line-strong px-4 py-3 text-sm"
         >
           {said.text}
         </p>
       ) : null}
+      {/* Its room is there from the press, so the cards stay where they are when it has words. */}
+      {(cancellable || readingAll) && !said ? (
+        <p className="min-h-[2lh] text-sm text-pretty text-muted tabular-nums sm:min-h-[1lh]">
+          {reading === undefined ? slowWords : null}
+        </p>
+      ) : null}
+      {/* Always there, so its words are read out: that it goes on once, and never each number. */}
+      <p role="status" className={done ? 'text-sm text-pretty text-muted' : 'sr-only'}>
+        {done ? said.text : slow ? t('still') : null}
+      </p>
       {list === undefined ? (
         <Loading label={t('loading')} className="contents">
           <SourceCardGhost />
@@ -216,13 +328,21 @@ export function DownloadSourcesView({
         <div className="grid gap-4 md:grid-cols-2">
           {canReadAll ? (
             <div className="grid gap-2 md:col-span-2">
-              <div>
-                <Button variant="secondary" disabled={busy} onClick={onReadAll}>
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  ref={allButton}
+                  variant="secondary"
+                  disabled={busy && !readingAll}
+                  aria-disabled={readingAll ? true : undefined}
+                  className={WORKING}
+                  onClick={busy ? undefined : onReadAll}
+                >
                   <RefreshCwIcon aria-hidden="true" />
                   {readingAll
                     ? t('readingAll', { done: readingAll.done + 1, total: readingAll.total })
                     : t('readAll')}
                 </Button>
+                {readingAll && canStopAll ? <Cancel back={allButton} onCancel={onCancel} /> : null}
               </div>
               <p className="max-w-xl text-sm text-pretty text-muted">{t('readAllHelp')}</p>
             </div>
@@ -232,15 +352,41 @@ export function DownloadSourcesView({
               key={source.id}
               source={source}
               reading={reading === source.id}
+              slow={reading === source.id ? slow : undefined}
               disabled={busy}
               onReadAgain={() => onReadAgain(source.id)}
               onRemove={() => onRemove(source.id)}
+              onCancel={reading === source.id && !picking ? onCancel : undefined}
             />
           ))}
         </div>
       )}
     </section>
   )
+}
+
+/** While `what` is being read: nothing at first, then that it goes on, and what has arrived. */
+function useSlow(what: string | undefined, counted: boolean): Slow | undefined {
+  const [slow, setSlow] = useState<Slow>()
+  useEffect(() => {
+    if (what === undefined) return
+    let current = true
+    let timer: ReturnType<typeof setTimeout>
+    const look = async () => {
+      // An app too old to say how much has arrived refuses, and the words do without.
+      const arrived = counted ? await sources.arrived().catch(() => null) : null
+      if (!current) return
+      setSlow({ arrived: arrived ?? undefined })
+      if (counted) timer = setTimeout(() => void look(), LOOK_EVERY)
+    }
+    timer = setTimeout(() => void look(), SLOW_AFTER)
+    return () => {
+      current = false
+      clearTimeout(timer)
+      setSlow(undefined)
+    }
+  }, [what, counted])
+  return slow
 }
 
 /**
@@ -253,12 +399,21 @@ function Sources() {
   const [list, setList] = useState<Source[]>()
   const [address, setAddress] = useState('')
   const [adding, setAdding] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [reading, setReading] = useState<string>()
   const [said, setSaid] = useState<SourcesSaid>()
   const [invalid, setInvalid] = useState(false)
   const [readingAll, setReadingAll] = useState<ReadingAll>()
   // An app too old for it says so by not answering: then the button isn't offered.
   const [canReadAll, setCanReadAll] = useState(false)
+  const [canStopAll, setCanStopAll] = useState(false)
+  /** The reading the page waits for: one given up on has another number, and is late. */
+  const waitingFor = useRef(0)
+  const saidStopped = useRef<SourcesSaid>(undefined)
+  const slow = useSlow(
+    picking ? undefined : adding ? 'add' : (reading ?? (readingAll ? 'all' : undefined)),
+    !readingAll,
+  )
 
   const refused = (refusal: SourceRefusal) =>
     setSaid({ tone: 'trouble', text: t(`errors.${refusal}`) })
@@ -297,6 +452,10 @@ function Sources() {
     void Promise.resolve()
       .then(look)
       .catch(() => setCanReadAll(false))
+    void sources.arrived().then(
+      () => setCanStopAll(true),
+      () => undefined,
+    )
   }, [look])
 
   const going = readingAll !== undefined
@@ -326,28 +485,64 @@ function Sources() {
     setList(await sources.list().catch(() => list ?? []))
   }
 
+  /** What the app keeps now: it may have finished what the page stopped waiting for. */
+  const listAgain = async () => {
+    const kept = await sources.list().catch(() => undefined)
+    if (kept) setList(kept)
+  }
+
   const add = async () => {
+    const mine = ++waitingFor.current
+    const late = () => mine !== waitingFor.current
     setAdding(true)
     setSaid(undefined)
     setInvalid(false)
     try {
       const source = await sources.add(address, t('windowTitle'))
-      setList((kept) => [...(kept ?? []), source])
-      setAddress('')
-      setSaid({
+      const added: SourcesSaid = {
         tone: 'done',
         text: t('added', { name: source.name, count: source.items }),
-      })
+      }
+      if (late()) {
+        await listAgain()
+        // What the page said when it stopped waiting is no longer so.
+        setSaid((now) => (now && now === saidStopped.current ? added : now))
+        setAddress((now) => (now === address ? '' : now))
+        return
+      }
+      setList((kept) => [...(kept ?? []), source])
+      setAddress('')
+      setSaid(added)
     } catch (error) {
+      if (late()) return
+      const refusal = sourceRefusalOf(error)
+      if (refusal === 'duplicate') await listAgain()
       // The address stays in the field, to be corrected.
-      refused(sourceRefusalOf(error))
+      refused(refusal)
       setInvalid(true)
     }
     setAdding(false)
   }
 
+  /** Gives the page back at once. An app of 0.19.1 or before can't stop, and may still finish. */
+  const cancel = async () => {
+    if (readingAll) return void sources.stop().catch(() => undefined)
+    const mine = ++waitingFor.current
+    const wasAdding = adding
+    setAdding(false)
+    setReading(undefined)
+    const words = await sources.stop().then(
+      () => t('stopped'),
+      () => t('stoppedWaiting'),
+    )
+    if (!wasAdding || mine !== waitingFor.current) return
+    saidStopped.current = { tone: 'done', text: words }
+    setSaid(saidStopped.current)
+  }
+
   const addFile = async () => {
     setAdding(true)
+    setPicking(true)
     setSaid(undefined)
     setInvalid(false)
     try {
@@ -360,11 +555,13 @@ function Sources() {
     } catch (error) {
       refusedFile(sourceRefusalOf(error))
     }
+    setPicking(false)
     setAdding(false)
   }
 
   const chooseAgain = async (id: string) => {
     setReading(id)
+    setPicking(true)
     setSaid(undefined)
     setInvalid(false)
     try {
@@ -376,19 +573,24 @@ function Sources() {
     } catch (error) {
       refusedFile(sourceRefusalOf(error))
     }
+    setPicking(false)
     setReading(undefined)
   }
 
   const readAgain = async (id: string) => {
     if (list?.find((each) => each.id === id)?.file != null) return chooseAgain(id)
+    const mine = ++waitingFor.current
+    const late = () => mine !== waitingFor.current
     setReading(id)
     setSaid(undefined)
     setInvalid(false)
     try {
       const source = await sources.readAgain(id, t('windowTitle'))
+      if (late()) return await listAgain()
       setList((kept) => kept?.map((each) => (each.id === id ? source : each)))
       setSaid({ tone: 'done', text: t('readDone', { name: source.name, count: source.items }) })
     } catch (error) {
+      if (late()) return
       refused(sourceRefusalOf(error))
     }
     setReading(undefined)
@@ -410,12 +612,16 @@ function Sources() {
       list={list}
       address={address}
       adding={adding}
+      picking={picking}
       reading={reading}
+      slow={slow}
       said={said}
       invalid={invalid}
       readingAll={readingAll}
       canReadAll={canReadAll && (list ?? []).some((each) => each.file === null)}
+      canStopAll={canStopAll}
       onReadAll={() => void readAll()}
+      onCancel={() => void cancel()}
       onAddress={(next) => {
         setAddress(next)
         setInvalid(false)
