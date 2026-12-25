@@ -365,6 +365,45 @@ const cloud = createServer((request, response) => {
   })
 })
 await new Promise<void>((listening) => cloud.listen(0, '127.0.0.1', listening))
+/**
+ * Where Windows has the app's main window and its page, in physical pixels; first moved against its
+ * screen's left edge, `moveTo` pixels down, when given.
+ */
+const mainWindow = (moveTo?: number) => {
+  const script = `
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public class Main {
+  [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct Point { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref Point point);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
+}
+'@
+[void][Main]::SetProcessDpiAwarenessContext([IntPtr](-4))
+$window = (Get-Process -Id ${app.pid}).MainWindowHandle
+$rect = New-Object Main+Rect; $page = New-Object Main+Point
+[void][Main]::GetWindowRect($window, [ref]$rect); [void][Main]::ClientToScreen($window, [ref]$page)
+${
+  moveTo === undefined
+    ? ''
+    : `Add-Type -AssemblyName System.Windows.Forms
+$screen = [System.Windows.Forms.Screen]::FromHandle($window).Bounds
+[void][Main]::SetWindowPos($window, [IntPtr]::Zero, $screen.Left - ($page.X - $rect.Left), $screen.Top + ${moveTo}, 0, 0, 0x15)`
+}
+@{ left = $rect.Left; top = $rect.Top; pageLeft = $page.X; pageTop = $page.Y } | ConvertTo-Json -Compress`
+  const encoded = Buffer.from(script, 'utf16le').toString('base64')
+  const { stdout } = spawnSync('powershell.exe', ['-NoProfile', '-EncodedCommand', encoded], {
+    encoding: 'utf8',
+  })
+  try {
+    return JSON.parse(stdout.trim()) as Record<'left' | 'top' | 'pageLeft' | 'pageTop', number>
+  } catch {
+    return undefined
+  }
+}
 /** The archives in the stand-in's OneDrive. */
 const inOneDrive = () => [...cloudFiles.keys()].filter((name) => name.endsWith('.zip')).length
 const app = spawn(resolve('desktop/target/debug/shelf-desktop.exe'), [], {
@@ -553,6 +592,19 @@ try {
   }
   if (!wide.beside) console.log('  (This screen is too narrow for the filters beside the library.)')
   await inEnglish()
+  await control('Restore').click()
+  await control('Maximize').waitFor({ timeout: 5_000 })
+
+  // Against the screen's left edge first, from where Windows maximizes it without moving it to the
+  // top, and the header was cut (`desktop/src/maximized.rs`). The page can't tell: Windows is asked.
+  const moved = mainWindow(200)
+  await control('Maximize').click()
+  await control('Restore').waitFor({ timeout: 5_000 })
+  await new Promise((done) => setTimeout(done, 1_000))
+  const placed = mainWindow()
+  if (moved && placed && placed.top <= placed.pageTop && placed.left <= placed.pageLeft)
+    pass('maximized from the left edge, nothing of its top is cut')
+  else fail(`maximized from the left edge, its window is at ${JSON.stringify(placed)}`)
   await control('Restore').click()
   await control('Maximize').waitFor({ timeout: 5_000 })
 

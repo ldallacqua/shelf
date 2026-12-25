@@ -10,6 +10,7 @@ mod ids;
 mod language;
 mod launch;
 mod launchers;
+mod maximized;
 mod navigation;
 mod pads;
 mod processes;
@@ -344,6 +345,7 @@ fn open_main(app: &AppHandle, shelf: Url) -> tauri::Result<()> {
         window = window.data_directory(dir);
     }
     let main = window.build()?;
+    maximized::keep_in_place(&main);
     // A Shelf slow to finish its page is shown anyway, rather than leave the splash up.
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(SHOW_AT_MOST).await;

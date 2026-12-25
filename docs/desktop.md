@@ -210,6 +210,8 @@ digits, `-` and `_`, up to 64) or Steam app ids (digits), and refuses anything e
   Windows' bar would refuse the drag, and say so in the console), acts on the controls' clicks,
   marks `<html>` `data-maximized` for the restore button, and draws the page's scrollbar below
   the header, Windows' own being hidden there.
+- `maximized.rs` keeps the window where a maximized one belongs: against its screen's left edge
+  beforehand, Windows maximizes it without moving it to the top, and the header would be cut.
 - Ready to play asks `playable` (no argument: the entries whose file is still there, every
   Steam app installed) and `GET /api/v1/me/play` (each of my games' address, entry and apps on
   Steam), both in `features/desktop/playable.ts`, fetched only in the app on one's own shelf
