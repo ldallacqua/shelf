@@ -56,6 +56,8 @@ function show(step) {
 }
 
 async function start() {
+  // Try again goes away with the rest: the focus waits on the window's own part meanwhile.
+  if (document.activeElement === again) document.getElementById('splash').focus()
   again.disabled = true
   unreachable.hidden = true
   working.hidden = false
