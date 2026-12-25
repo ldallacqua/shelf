@@ -20,6 +20,10 @@ name changes in a pull request of its own). Two branches, in this order, and the
   bare domain since `rebrand/apex-domain`), and the window keeps, and gives the commands to, both domain
   addresses and the old address, no others.
   Merged once the domain served Save State; a desktop release is the owner's call.
+- **0.19.0 is the release that carries it** (branch `desktop-0.19.0`, 25 Dec 2026): the app opens `savestate.gg`,
+  says Save State in its own words, and has the new mark. It asks for a sign-in once more, since the address is new.
+  The installer, its folder and the executable still say Shelf (ADR 011, "The desktop app's `productName` waits").
+  Publishing it (`pnpm desktop:release`, from `main`) waits for the owner's OK, as every release does.
 - **Later:** the old address redirects to the domain (step 10), once the installed apps have updated; until
   then an app from before step 8 would be sent to the browser.
 
