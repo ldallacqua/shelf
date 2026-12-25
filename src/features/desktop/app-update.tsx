@@ -6,10 +6,10 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { useAccount } from '@/features/owner/account'
 import { Button } from '@/ui/button'
-import { cn } from '@/ui/cn'
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/ui/popover'
 
 import { AppWords } from './app-words'
+import { RestartButton } from './restart-button'
 import { downloads } from './sources'
 import {
   callOffRestart,
@@ -23,35 +23,6 @@ import {
 
 /** How often the header asks whether an update is waiting, in case it missed the app's word. */
 const LOOK_EVERY = 60 * 1000
-
-/** A button that is at work: there, but nothing to press. */
-export const WORKING =
-  'cursor-default opacity-60 hover:shadow-none motion-safe:active:translate-y-0'
-
-/** Restarts into the update; while that is under way it stays, and keeps the keyboard's focus. */
-export function RestartButton({
-  installing,
-  onInstall,
-  className,
-}: {
-  installing: Installing
-  onInstall: () => void
-  className?: string
-}) {
-  const t = useTranslations('AppUpdate')
-  const busy = installing === 'yes' || installing === 'waiting'
-  return (
-    <Button
-      variant="primary"
-      size="sm"
-      aria-disabled={busy || undefined}
-      onClick={busy ? undefined : onInstall}
-      className={cn(busy && WORKING, className)}
-    >
-      {busy ? t('restarting') : t(installing === 'failed' ? 'again' : 'restart')}
-    </Button>
-  )
-}
 
 /** The button and what it opens, drawn from what it is given. */
 export function AppUpdateView({

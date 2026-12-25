@@ -9,7 +9,7 @@ import { cn } from '@/ui/cn'
 import { GhostText } from '@/ui/ghost'
 import { Progress } from '@/ui/progress'
 
-import { RestartButton, WORKING } from './app-update'
+import { RestartButton, WORKING } from './restart-button'
 import {
   callOffRestart,
   restartAndUpdate,
