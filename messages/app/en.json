@@ -246,10 +246,9 @@
       "looking": "Looking for a newer version",
       "newest": "You have the newest version.",
       "downloading": "Downloading {version}",
-      "downloadingShare": "Downloading {version} · {percent}%",
       "ready": "Save State {version} is ready.",
       "failed": "Save State couldn’t look for updates. Check the internet connection, then try again.",
-      "old": "Update Save State for Windows to check from here."
+      "old": "This version updates as it starts: quit Save State from the tray, then open it again."
     },
     "startWithWindows": {
       "title": "Start with Windows",
@@ -472,8 +471,9 @@
   },
   "AppUpdate": {
     "button": "Update",
+    "restartingSoon": "Restarting soon",
     "title": "Save State {version} is ready",
-    "body": "Save State closes and opens again, updated, in a few seconds. The hours it is counting are kept.",
+    "body": "Restarting closes Save State and opens it again, updated, in a few seconds. The hours it is counting are kept.",
     "downloads": "Downloads under way pause: resume them from Downloads.",
     "waiting": "Save State is backing up a game’s saves. It restarts as soon as that’s done.",
     "failed": "Save State couldn’t update. Try again in a moment.",

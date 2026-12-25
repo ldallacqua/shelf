@@ -17,6 +17,8 @@ use crate::tracker::Tracker;
 /// Said to Shelf's page when what `UpdatesView` says changes, so its button shows at once rather
 /// than at its next look (`updates.ts`). The page needs no permission to hear it.
 const CHANGED: &str = "window.dispatchEvent(new Event('shelf:updates'))";
+/// Said to it when an update asked for from the tray could not go in, which the page explains.
+const FAILED: &str = "window.dispatchEvent(new Event('shelf:update-failed'))";
 /// How long after the app starts it first looks: Shelf's page comes first.
 const FIRST_LOOK: Duration = Duration::from_secs(10);
 /// How often it looks after that.
@@ -92,12 +94,13 @@ impl Updates {
                 newer: version,
                 percent,
             },
-            Work::Looking => StateView::Looking,
-            Work::None => match self.ready() {
-                Some(ready) => StateView::Ready {
+            // What waits can still be installed while the app looks for a newer one.
+            work => match (self.ready(), work) {
+                (Some(ready), _) => StateView::Ready {
                     newer: ready.version,
                 },
-                None => StateView::Rest,
+                (None, Work::Looking) => StateView::Looking,
+                (None, _) => StateView::Rest,
             },
         };
         UpdatesView {
@@ -169,23 +172,46 @@ pub async fn look_now(app: &AppHandle) -> bool {
 }
 
 /// Installs what waits, asked from the tray: once no game's saves are being written, which the
-/// installer would cut short. Shelf opens when it could not, whose page offers it again.
+/// installer would cut short. Meanwhile its line there says so, and pressed again calls it off.
+/// Shelf opens when it could not, and its page says why.
 pub fn install_from_tray(app: &AppHandle) {
-    if app.state::<Updates>().from_tray.swap(true, Ordering::SeqCst) {
+    let asked = &app.state::<Updates>().from_tray;
+    if asked.swap(true, Ordering::SeqCst) {
+        asked.store(false, Ordering::SeqCst);
         return;
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        while app.state::<Saves>().any_busy() {
+        let updates = app.state::<Updates>();
+        if app.state::<Saves>().any_busy() {
+            crate::tray::update_waits(&app);
+        }
+        while app.state::<Saves>().any_busy() && updates.from_tray.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(500));
         }
-        let updates = app.state::<Updates>();
-        if let Err(error) = updates.install() {
+        // Called off meanwhile, there is nothing left to do but to offer it again.
+        if updates.from_tray.swap(false, Ordering::SeqCst)
+            && let Err(error) = updates.install()
+        {
             eprintln!("could not install the update: {error}");
             crate::show_shelf(&app);
+            if let Some(main) = app.get_webview_window("main") {
+                let _ = main.eval(FAILED);
+            }
         }
-        updates.from_tray.store(false, Ordering::SeqCst);
+        offer_in_tray(&app);
     });
+}
+
+/// The tray's line, unless it is saying that the update waits for a game's saves.
+fn offer_in_tray(app: &AppHandle) {
+    let updates = app.state::<Updates>();
+    if let Some(ready) = updates
+        .ready()
+        .filter(|_| !updates.from_tray.load(Ordering::SeqCst))
+    {
+        crate::tray::update_ready(app, &ready.version);
+    }
 }
 
 fn working(app: &AppHandle, work: Work) {
@@ -216,9 +242,7 @@ async fn look(app: &AppHandle) -> bool {
     if found {
         *updates.checked_at.lock().unwrap() = Some(crate::commands::now());
     }
-    if let Some(ready) = updates.ready() {
-        crate::tray::update_ready(app, &ready.version);
-    }
+    offer_in_tray(app);
     working(app, Work::None);
     found
 }
@@ -320,6 +344,13 @@ mod tests {
                 "state": "downloading", "newer": "0.20.0", "percent": 40
             })
         );
+    }
+
+    #[test]
+    fn looking_is_said_while_nothing_waits() {
+        let updates = Updates::default();
+        *updates.work.lock().unwrap() = Work::Looking;
+        assert_eq!(updates.view("0.19.1").state, StateView::Looking);
     }
 
     #[test]

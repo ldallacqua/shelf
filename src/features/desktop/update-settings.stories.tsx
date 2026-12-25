@@ -43,6 +43,7 @@ export const Downloading: Story = {
   args: { standing: { ...CHECKED, state: 'downloading', newer: '0.21.0', percent: 42 } },
 }
 export const Ready: Story = { args: { standing: ready } }
+export const ReadyWithDownloadsUnderWay: Story = { args: { standing: ready, moving: true } }
 export const Restarting: Story = { args: { standing: ready, installing: 'yes' } }
 export const WaitingForSaves: Story = { args: { standing: ready, installing: 'waiting' } }
 export const CouldNotInstall: Story = { args: { standing: ready, installing: 'failed' } }

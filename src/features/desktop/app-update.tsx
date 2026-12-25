@@ -2,7 +2,7 @@
 
 import { ArrowDownCircleIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 
 import { useAccount } from '@/features/owner/account'
 import { Button } from '@/ui/button'
@@ -10,11 +10,13 @@ import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/ui/popo
 
 import { AppWords } from './app-words'
 import { RestartButton } from './restart-button'
-import { downloads } from './sources'
 import {
   callOffRestart,
+  downloadsMoving,
   restartAndUpdate,
+  updateFailed,
   updates,
+  UPDATE_FAILED_EVENT,
   UPDATES_EVENT,
   useInstalling,
   type Installing,
@@ -30,6 +32,8 @@ export function AppUpdateView({
   downloading,
   installing,
   quiet = false,
+  open,
+  onOpenChange,
   onInstall,
   onLater,
 }: {
@@ -39,24 +43,37 @@ export function AppUpdateView({
   installing: Installing
   /** Beside a page's own main action, which stays the one that stands out: signed out. */
   quiet?: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   onInstall: () => void
   onLater: () => void
 }) {
   const t = useTranslations('AppUpdate')
+  const title = useId()
+  // Closed by Escape, the panel no longer says that the app is about to close: the button does.
+  const soon = installing === 'yes' || installing === 'waiting'
   return (
-    <Popover>
+    <Popover {...(open === undefined ? {} : { open })} {...(onOpenChange ? { onOpenChange } : {})}>
       <PopoverTrigger asChild>
-        <Button variant={quiet ? 'secondary' : 'primary'} size="sm" className="mx-1 self-center">
+        <Button
+          variant={quiet ? 'secondary' : 'primary'}
+          size="sm"
+          data-asks={soon ? 'soon' : ''}
+          className="mx-1 self-center"
+        >
           <ArrowDownCircleIcon aria-hidden="true" />
-          {t('button')}
+          {t(soon ? 'restartingSoon' : 'button')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="grid w-80 gap-3">
+      <PopoverContent align="end" aria-labelledby={title} className="grid w-80 gap-3">
         <div className="grid gap-1">
-          <p className="font-medium">{t('title', { version: ready.version })}</p>
+          <p id={title} className="font-medium">
+            {t('title', { version: ready.version })}
+          </p>
           <p className="text-sm text-pretty text-muted">{t('body')}</p>
           {downloading ? <p className="text-sm text-pretty text-muted">{t('downloads')}</p> : null}
-          <p role="status" className="text-sm text-pretty empty:hidden">
+          {/* There before it has words: one that comes with them is not read out. */}
+          <p role="status" className="text-sm text-pretty empty:-mt-1">
             {installing === 'waiting' ? t('waiting') : null}
           </p>
           {installing === 'failed' ? (
@@ -81,6 +98,7 @@ export function AppUpdateView({
 function Asking() {
   const [ready, setReady] = useState<Ready | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const [open, setOpen] = useState(false)
   const installing = useInstalling()
   const signedOut = useAccount().status === 'visitor'
 
@@ -89,16 +107,7 @@ function Asking() {
     const found = await updates.ready()
     setReady(found)
     if (found) {
-      setDownloading(
-        (await downloads.list()).some(
-          (each) =>
-            each.state === 'downloading' ||
-            each.state === 'queued' ||
-            each.state === 'remote' ||
-            each.extraction?.state === 'waiting' ||
-            each.extraction?.state === 'working',
-        ),
-      )
+      setDownloading(await downloadsMoving())
     }
   }, [])
 
@@ -107,11 +116,18 @@ function Asking() {
     const quietly = () => void look().catch(() => undefined)
     quietly()
     const timer = setInterval(quietly, LOOK_EVERY)
+    // Asked from the tray, where nothing can say why it did not go in.
+    const failed = () => {
+      updateFailed()
+      setOpen(true)
+    }
     window.addEventListener(UPDATES_EVENT, quietly)
+    window.addEventListener(UPDATE_FAILED_EVENT, failed)
     document.addEventListener('visibilitychange', quietly)
     return () => {
       clearInterval(timer)
       window.removeEventListener(UPDATES_EVENT, quietly)
+      window.removeEventListener(UPDATE_FAILED_EVENT, failed)
       document.removeEventListener('visibilitychange', quietly)
     }
   }, [look])
@@ -123,6 +139,8 @@ function Asking() {
       downloading={downloading}
       installing={installing}
       quiet={signedOut}
+      open={open}
+      onOpenChange={setOpen}
       onInstall={restartAndUpdate}
       onLater={callOffRestart}
     />

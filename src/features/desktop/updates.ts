@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { z } from 'zod'
 
+import { downloads } from './sources'
 import { call, refusalOf } from './tauri'
 
 const readySchema = z.object({ version: z.string() }).nullable()
@@ -27,6 +28,19 @@ export type Standing = z.infer<typeof standingSchema>
 
 /** What the app says on the page when any of that changes (`desktop/src/updates.rs`). */
 export const UPDATES_EVENT = 'shelf:updates'
+/** What it says when an update asked for from the tray could not go in. */
+export const UPDATE_FAILED_EVENT = 'shelf:update-failed'
+
+/** Whether a download or an extraction is under way, which a restart pauses. */
+export const downloadsMoving = async (): Promise<boolean> =>
+  (await downloads.list()).some(
+    (each) =>
+      each.state === 'downloading' ||
+      each.state === 'queued' ||
+      each.state === 'remote' ||
+      each.extraction?.state === 'waiting' ||
+      each.extraction?.state === 'working',
+  )
 
 /**
  * Updates found while the app runs (ADR 005, section 9, `desktop/src/updates.rs`): the app looks
@@ -82,6 +96,11 @@ export const restartAndUpdate = () => {
   if (installing === 'yes' || installing === 'waiting') return
   now('yes')
   void ask()
+}
+
+/** The tray asked, and it could not. */
+export const updateFailed = () => {
+  if (installing === 'no') now('failed')
 }
 
 /** Calls off a restart that waits, and forgets one that failed. */

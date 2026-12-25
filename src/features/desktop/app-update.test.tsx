@@ -103,6 +103,23 @@ describe('an update, ready in the app', () => {
     expect(asked()).toBeGreaterThan(before)
   })
 
+  it('says on the button that it waits, once the panel is closed', async () => {
+    install = () => Promise.reject('busy')
+    const user = await opened()
+    expect(screen.getByRole('dialog', { name: 'Save State 0.16.0 is ready' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Restart and update' }))
+    await screen.findByText(/restarts as soon as that’s done/)
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('button', { name: 'Restarting soon' })).toBeVisible()
+  })
+
+  it('opens to say why, when the tray was asked and it could not', async () => {
+    renderWithIntl(<AppUpdate />)
+    await screen.findByRole('button', { name: 'Update' })
+    act(() => void window.dispatchEvent(new Event('shelf:update-failed')))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t update/)
+  })
+
   it('calls the wait off with Later', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     install = () => Promise.reject('busy')
