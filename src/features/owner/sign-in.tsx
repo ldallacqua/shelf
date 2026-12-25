@@ -17,8 +17,14 @@ import { PasswordField } from './password-field'
 type Trouble = 'wrong' | 'tooMany' | 'failed' | 'notSetUp'
 
 /** Where to go back to after signing in: a page of this site, or, without one, one's own shelf. */
-const destination = (from: string | null, locale: string, handle: string | undefined): string => {
-  if (from && from.startsWith(`/${locale}/`) && !from.startsWith('//')) return from
+export const destination = (
+  from: string | null,
+  locale: string,
+  handle: string | undefined,
+): string => {
+  // The app's welcome is for someone signed out: from it, one goes to one's own shelf.
+  const welcome = from === `/${locale}/welcome`
+  if (from && !welcome && from.startsWith(`/${locale}/`) && !from.startsWith('//')) return from
   return handle ? `/${locale}/u/${handle}` : `/${locale}`
 }
 

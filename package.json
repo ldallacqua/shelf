@@ -43,6 +43,7 @@
     "desktop:check": "node scripts/desktop-check.ts",
     "desktop:release": "node scripts/desktop-release.ts",
     "desktop:icons": "node scripts/desktop-icons.ts",
+    "desktop:art": "node scripts/desktop-art.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm test",
     "verify": "node scripts/verify.ts"
   },

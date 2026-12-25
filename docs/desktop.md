@@ -27,7 +27,8 @@ steps it is built in.
    **It updates itself:** each time it starts, a small window looks for a newer version and
    installs it before opening Save State. Left open, or in the tray, it also looks every hour: a
    version it finds shows **Update** in Save State's header, and Restart and update installs it.
-2. **Sign in** as on the site. The app remembers it, as a browser does, for seven days after
+2. **Create your shelf or sign in,** from the welcome the app opens on, with the same account as on the site.
+   The app remembers it, as a browser does, for seven days after
    the last use.
 3. **On a game of your own,** under Mine:
    - a game the Steam sync brought in has **Play** at once, through Steam;
@@ -101,6 +102,7 @@ to forget the rest.
 | `pnpm desktop:build` | The installer, a release build that opens production, `https://savestate.gg`: `desktop/target/release/bundle/nsis/Save State_<version>_x64-setup.exe` |
 | `pnpm desktop:test` | The Rust side's tests (`cargo test`) |
 | `pnpm desktop:release` | From a clean `main` that is GitHub's: the installer for the version in `tauri.conf.json`, signed with the key in `.env.local`, and `latest.json`, published as the release `desktop-v{version}`, which every installed app finds at its next start ([step 6](#step-6-updates-and-the-installer-in-one-step)) |
+| `pnpm desktop:art` | The splash's picture, `desktop/splash/art/`: the lit mark (`src/ui/lit-mark.tsx`) photographed in Storybook, light and dark, at 1 to 3 times its size. Run it when the mark, the shelf or the default colors change |
 | `pnpm desktop:check` | The app against `pnpm serve:test`, driven through its web view's debugging port: signs in as the made-up owner and checks that the pages show what a browser shows ([section 5](#5-checking-it)) |
 
 The first build compiles Tauri and its dependencies, about five minutes; later ones take
@@ -124,7 +126,8 @@ desktop/
   tauri.conf.json        The app: name, identifier, window, installer
   capabilities/          What the local page may ask (Save State's origins get theirs in lib.rs)
   splash/                The one local page, the splash: an update, then Save State, or "Save State can't
-                         be reached" with Try again
+                         be reached" with Try again. art/ is the mark on its lit shelf, by
+                         `pnpm desktop:art`; fonts/ the site's (src/ui/fonts/README.md)
   installer/             The installer's template: Tauri's, with its pages taken out
                          and its one page drawn as the splash; and the check of an upgrade
                          from Shelf (upgrade-check.ps1, run by GitHub only)

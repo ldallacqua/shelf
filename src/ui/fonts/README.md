@@ -79,6 +79,12 @@ from the files the build already serves, with fontTools:
 The route reads them once per server instance, by path from the project's folder, which
 Next.js traces into the deployed function.
 
+## The desktop app's splash
+
+`desktop/splash/` is a page inside the app that can't reach the site, so its `fonts/` holds copies of the two
+Latin files Google Fonts serves the site at build time: Archivo, weight axis 100 to 900 (35 KB), and Martian
+Mono 500 (11 KB), as they come, with the license beside them.
+
 ## License
 
 Archivo and Martian Mono are licensed under the SIL Open Font License 1.1, which allows modified versions to
