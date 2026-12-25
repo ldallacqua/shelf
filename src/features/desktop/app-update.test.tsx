@@ -95,10 +95,10 @@ describe('an update, ready in the app', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/backing up a game's saves/)
   })
 
-  it('says when it could not, and that it will at the next start', async () => {
+  it('says when it could not, and to try again', async () => {
     install = () => Promise.reject('failed')
     const user = await opened()
     await user.click(screen.getByRole('button', { name: 'Restart and update' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/next time it opens/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Try again in a moment/)
   })
 })

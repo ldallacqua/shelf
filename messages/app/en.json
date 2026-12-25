@@ -461,7 +461,7 @@
     "body": "Save State closes and opens again, updated, in a few seconds. The hours it is counting are kept.",
     "downloads": "Downloads under way pause: resume them from Downloads.",
     "busy": "Save State is backing up a game's saves. Try again in a moment.",
-    "failed": "Save State couldn't update now. It will the next time it opens.",
+    "failed": "Save State couldn’t update. Try again in a moment.",
     "later": "Later",
     "restart": "Restart and update",
     "restarting": "Restarting…"

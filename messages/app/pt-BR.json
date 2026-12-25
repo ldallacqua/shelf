@@ -461,7 +461,7 @@
     "body": "O Save State fecha e abre de novo, atualizado, em alguns segundos. As horas que ele está contando ficam guardadas.",
     "downloads": "Os downloads em andamento pausam: retome-os em Downloads.",
     "busy": "O Save State está fazendo backup dos saves de um jogo. Tente de novo em instantes.",
-    "failed": "Não deu para atualizar agora. O Save State atualiza na próxima vez que abrir.",
+    "failed": "Não deu para atualizar. Tente de novo em instantes.",
     "later": "Depois",
     "restart": "Reiniciar e atualizar",
     "restarting": "Reiniciando…"

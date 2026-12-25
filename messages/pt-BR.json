@@ -334,7 +334,7 @@
         "hours": "Horas contadas enquanto você joga, somadas em todos os PCs",
         "saves": "Saves com backup quando você para, e levados entre PCs por uma pasta, pelo OneDrive ou pelo Google Drive",
         "ready": "Pronto para jogar mostra só o que este PC consegue abrir",
-        "updates": "Atualiza sozinho enquanto está aberto"
+        "updates": "Atualiza quando você quiser, por um botão no topo"
       },
       "notes": "Notas da versão",
       "window": "Save State para Windows, com {title} pronto para jogar: {hours, plural, =0 {# horas jogadas} one {# hora jogada} other {# horas jogadas}} na Steam, os saves com backup no OneDrive",
@@ -436,7 +436,7 @@
       },
       "desktop": {
         "q": "Tem um app para o meu computador?",
-        "a": "Tem: o Save State para Windows, de graça, para Windows 10 e 11. Ele abre sua estante numa janela própria, abre seus jogos a partir dela, pelo arquivo ou pela Steam, conta suas horas enquanto você joga e faz backup dos seus saves. Ele se atualiza sozinho. Por enquanto, é só para Windows."
+        "a": "Tem: o Save State para Windows, de graça, para Windows 10 e 11. Ele abre sua estante numa janela própria, abre seus jogos a partir dela, pelo arquivo ou pela Steam, conta suas horas enquanto você joga e faz backup dos seus saves. Quando sai uma versão nova, ele mostra um botão Atualizar. Por enquanto, é só para Windows."
       },
       "windows": {
         "q": "Por que o Windows avisa sobre o instalador?",
@@ -2000,7 +2000,7 @@
   },
   "Desktop": {
     "download": "Baixar para Windows",
-    "facts": "De graça · Windows 10 e 11, 64 bits · Cerca de 3 MB · Atualiza sozinho"
+    "facts": "De graça · Windows 10 e 11, 64 bits · Cerca de 3 MB · Atualiza quando você quiser"
   },
   "Sync": {
     "source": {

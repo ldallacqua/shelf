@@ -184,7 +184,7 @@ beside the close button. Shelf's is thin, starts below the header, and lies over
 shown while the page scrolls or the pointer is on it; the wheel and the keyboard scroll the
 page as before.
 
-### 9. Updates, checked at every start
+### 9. Updates, by a button
 
 - **Where:** each version is a release of this repository, public since 25 Oct 2026, tagged
   `desktop-v{version}`: the installer, its signature, and `latest.json`, the description
@@ -194,12 +194,19 @@ page as before.
   (`TAURI_SIGNING_PRIVATE_KEY`) like every other, and the owner keeps a copy elsewhere: an
   installed app takes only updates signed with it, so losing it means installing the next
   version by hand. An update whose signature does not match is not installed.
-- **When:** at every start, the app first opens a small window of its own, the splash, as
-  Discord does. It looks for a newer version, for a few seconds at most; if there is one it
-  downloads it, saying how far it is, installs it without a question (the installer's passive
-  mode) and starts the new version. Then it opens Shelf: the main window loads the page unseen
-  and appears once it is there, and the splash closes. If GitHub does not answer, it goes on to
-  Shelf.
+- **When** (25 Dec 2026, the owner: "não deixa o update automático mais. Coloca um botão"): only when the
+  owner presses **Update**. Ten seconds after it starts, and every hour while it runs, the app looks for a newer
+  version (again after 5 minutes when it couldn't ask) and downloads it without a word, taking a newer one in
+  place of one it already holds. Shelf's header then shows Update beside the downloads. It opens a small
+  panel naming the version, with Restart and update, and Later. The installer, passive, ends the app, the
+  hours being counted kept first, and opens the new version. It waits while a game's saves are being
+  backed up or put back; downloads under way pause, as at any quit. The download is about 3 MB and is
+  kept in memory alone: an app closed without updating looks again at its next start.
+- **Before that:** from 0.2.0 to 0.19.0 the splash looked at every start and installed what it found before
+  opening Shelf, as Discord does, and from 0.16.0 the button came too (9 Nov 2026, the owner: "aparece um
+  botão de atualizar no app que reinicia"). Those versions still take their next update by themselves.
+- **At every start** the splash shows, the main window loads the page unseen and appears once it is there,
+  and the splash closes.
 - **Its look** (25 Dec 2026): the site's, always in the default colorway, since it can't know the one a person
   chose there. The mark on a lit shelf (`src/ui/lit-mark.tsx`, photographed by `pnpm desktop:art`), the
   site's fonts, and its colors written out in `desktop/splash/style.css`, which a unit test holds to the
@@ -210,14 +217,6 @@ page as before.
   share. The welcome is a page of the site rather than one of the app's own, so it has the site's
   components, words and tests, and changes without a release. With no telling, it opens the first page,
   which sends whoever is not signed in on.
-- **While it runs** (9 Nov 2026, the owner: "aparece um botão de atualizar no app que reinicia").
-  Closed to the tray, the app may run for days. So half an hour after it starts, and every hour
-  after, it looks too, downloads what it finds without a word, and Shelf's header shows
-  **Update** beside the downloads. It opens a small panel naming the version, with Restart and
-  update, and Later. The installer, passive as at a start, ends the app, the hours being counted
-  kept first, and opens the new version. It waits while a game's saves are being backed up or
-  put back; downloads under way pause, as at any quit. Like Chrome's Update and VS Code's Restart
-  to Update, nothing installs until the owner says so.
 - **Made by hand:** `pnpm desktop:release`, from `main`, publishes the version
   `tauri.conf.json` names. Nothing on GitHub's side runs by itself.
 
@@ -380,7 +379,8 @@ says Steam Input produces nothing `GetLastInputInfo` reads.
   the USA and Canada only (checked 25 Oct 2026), so Windows warns the first time it is run
   (More info, Run anyway). For one person's app that is the whole cost; a certificate can be
   added later without changing anything else.
-- **Updates are automatic, and the installer is public** (section 9). Anyone can download it
+- **Updates wait for a button, and the installer is public** (section 9). An owner who never presses it stays
+  on an old version, so the site must go on working with old apps. Anyone can download it
   from the repository's releases, and with them read the code: the owner chose that over a
   separate repository of installers only.
 - **Tests never start a game, open Steam or reach the real Shelf.** The Rust side has unit tests
@@ -400,7 +400,7 @@ says Steam Input produces nothing `GetLastInputInfo` reads.
 - **Electron:** above, section 1.
 - **A public repository of installers only,** the code staying private: offered; the owner
   chose to make this one public.
-- **Updating while Shelf is open,** as a browser does: an update waits for the next start,
-  where the splash installs it with nothing to interrupt.
+- **Installing an update at the next start,** with nothing to interrupt: how it was until 0.19.0. The owner
+  asked for a button instead.
 - **Keeping Windows' title bar:** the name twice, and a look apart from Shelf's, which the owner
   asked to be rid of.
