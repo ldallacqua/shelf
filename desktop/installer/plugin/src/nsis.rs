@@ -79,6 +79,9 @@ impl Call {
             let bytes = size_of::<Text>() + self.size * 2;
             let Ok(new) = GlobalAlloc(GPTR, bytes) else { return };
             let new = new.0.cast::<Text>();
+            if new.is_null() {
+                return;
+            }
             let start = (&raw mut (*new).text).cast::<u16>();
             // What is over its length is lost, and the last place stays the 0 it was made with.
             for (at, letter) in text.encode_utf16().take(self.size.saturating_sub(1)).enumerate() {
