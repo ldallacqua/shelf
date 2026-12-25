@@ -45,6 +45,8 @@ type Screen = {
   path: string
   who?: Who
   scenes?: Scene[]
+  /** Drawn as Save State for Windows shows it: a window with no Windows bar, and the app's bridge there. */
+  app?: boolean
   /** For a page that answers 404 on purpose. */
   allowErrors?: boolean
 }
@@ -429,6 +431,7 @@ const screens: Screen[] = [
   { name: 'shelf', path: `${SHELF}/shelves/short-ones` },
   { name: 'trophies', path: `${SHELF}/trophies` },
   { name: 'downloads', path: '/downloads' },
+  { name: 'welcome', path: '/welcome', app: true },
   { name: 'consent', path: '/consent' },
   { name: 'privacy', path: '/privacy' },
   { name: 'terms', path: '/terms' },
@@ -568,7 +571,7 @@ async function sessionFor(browser: Browser, who: Who, folder: string): Promise<S
   return { state, handle }
 }
 
-async function newContext(browser: Browser, combo: Combo, session: Session) {
+async function newContext(browser: Browser, combo: Combo, session: Session, app = false) {
   const context = await browser.newContext({
     viewport: { width: combo.width, height: combo.height },
     colorScheme: combo.theme,
@@ -579,6 +582,15 @@ async function newContext(browser: Browser, combo: Combo, session: Session) {
   await context.addInitScript((theme) => {
     window.localStorage.setItem('shelf:theme', theme)
   }, combo.theme)
+  if (app) {
+    // What the app puts on a page before its scripts; every command it is asked is refused.
+    await context.addInitScript(() => {
+      Object.assign(window, {
+        __SHELF_WINDOW__: 'frameless',
+        __TAURI__: { core: { invoke: () => Promise.reject('failed') } },
+      })
+    })
+  }
   return context
 }
 
@@ -749,7 +761,7 @@ async function captureCombo(
   const shot: Shot = { name, pictures: [], errors: [] }
   let context: BrowserContext | undefined
   try {
-    context = await newContext(browser, combo, session)
+    context = await newContext(browser, combo, session, screen.app)
     const page = await context.newPage()
     page.on('console', (message) => {
       if (message.type() === 'error' && !screen.allowErrors) {

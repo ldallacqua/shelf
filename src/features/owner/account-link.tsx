@@ -6,7 +6,7 @@ import { Suspense } from 'react'
 
 import { Link, useRouter } from '@/i18n/navigation'
 
-import { signOut, useAccount } from './account'
+import { afterSignOut, signOut, useAccount } from './account'
 
 /** Not in a sentence, so its own target: 24 pixels tall at least. */
 const LINK =
@@ -27,7 +27,7 @@ function AccountLinkFrom({ from }: { from?: string }) {
           type="button"
           className={LINK}
           onClick={async () => {
-            if (await signOut()) router.refresh()
+            if (await signOut()) afterSignOut(router)
           }}
         >
           {t('signOut')}

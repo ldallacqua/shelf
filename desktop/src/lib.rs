@@ -218,6 +218,7 @@ async fn start(
     }
     let _ = on_step.send(Step::Opening);
     let url = shelf.0.clone();
+    let page = opens_at(&url, signed_in(&app, &url));
     let answered = tauri::async_runtime::spawn_blocking({
         let url = url.clone();
         move || reachable(&url)
@@ -227,7 +228,27 @@ async fn start(
     if !answered {
         return Err("unreachable".into());
     }
-    open_main(&app, url).map_err(|error| error.to_string())
+    open_main(&app, url, page).map_err(|error| error.to_string())
+}
+
+/// The cookie the site sets beside a sign-in: that someone is signed in here, never who.
+const SIGNED_IN: &str = "shelf_signed_in";
+
+/// Whether someone is signed in, from the web view the windows share; `None` when it can't say.
+/// Only from an async command: asked on the thread that serves the web view, it never answers.
+fn signed_in(app: &AppHandle, shelf: &Url) -> Option<bool> {
+    let splash = app.get_webview_window("splash")?;
+    let cookies = splash.cookies_for_url(shelf.clone()).ok()?;
+    Some(cookies.iter().any(|cookie| cookie.name() == SIGNED_IN && cookie.value() == "1"))
+}
+
+/// The page the main window opens on: the welcome for someone not signed in, and the site's own
+/// first page for everyone else, or when there is no telling.
+fn opens_at(shelf: &Url, signed_in: Option<bool>) -> Url {
+    match signed_in {
+        Some(false) => shelf.join("/welcome").unwrap_or_else(|_| shelf.clone()),
+        _ => shelf.clone(),
+    }
 }
 
 /// Looks for a newer version on GitHub, and installs it: on Windows the
@@ -308,8 +329,8 @@ pub(crate) fn show_shelf(app: &AppHandle) {
     });
 }
 
-/// The main window, on Shelf, unseen until its page is there.
-fn open_main(app: &AppHandle, shelf: Url) -> tauri::Result<()> {
+/// The main window, on `page` of Shelf, unseen until it is there.
+fn open_main(app: &AppHandle, shelf: Url, page: Url) -> tauri::Result<()> {
     if let Some(main) = app.get_webview_window("main") {
         reveal(&main);
         return Ok(());
@@ -317,7 +338,7 @@ fn open_main(app: &AppHandle, shelf: Url) -> tauri::Result<()> {
     let navigating = app.clone();
     let opening = app.clone();
     let rules = own_addresses(&shelf);
-    let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(shelf))
+    let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page))
         .title("Save State")
         .inner_size(1280.0, 800.0)
         .min_inner_size(960.0, 600.0)
@@ -661,6 +682,15 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn someone_not_signed_in_starts_at_the_welcome() {
+        let shelf = Url::parse(PRODUCTION).unwrap();
+        assert_eq!(opens_at(&shelf, Some(false)).as_str(), "https://savestate.gg/welcome");
+        assert_eq!(opens_at(&shelf, Some(true)), shelf);
+        // No telling: the site itself, which sends whoever is not signed in on to the welcome.
+        assert_eq!(opens_at(&shelf, None), shelf);
+    }
 
     #[test]
     fn production_owns_both_domain_addresses_and_its_former_one() {

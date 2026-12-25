@@ -41,6 +41,8 @@ export const routing = defineRouting({
     '/settings/saves': '/settings/saves',
     // Shelf for Windows' downloads (ADR 007).
     '/downloads': '/downloads',
+    // Where Save State for Windows opens for someone not signed in (spec 7.7).
+    '/welcome': '/welcome',
     '/consent': '/consent',
     // What Shelf keeps, and how to remove it: Steam's terms ask for one (ADR 003).
     '/privacy': '/privacy',

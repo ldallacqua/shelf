@@ -93,6 +93,7 @@ language the browser asks for.
 | `/en/settings/download-sources` | In Save State for Windows alone: download sources (7.10) |
 | `/en/settings/download-services` | In Save State for Windows alone: Real-Debrid, one card per service (7.10) |
 | `/en/downloads` | In Save State for Windows alone: what is being downloaded on this computer (7.10). A browser goes home |
+| `/en/welcome` | In Save State for Windows alone, signed out: where it opens (7.7). A browser goes home |
 | `/en/account/start` | Setting a new shelf up, where signing up leads: the platforms to bring games in from, and the way to placing them ([section 4.6](#46-setting-a-new-shelf-up)) |
 | `/en/account/unsorted` | One's unsorted games, to rate and give a status, one at a time or many at once, or to archive or remove; Organize's first tab ([section 4.5](#45-placing-what-a-sync-brought-in)) |
 | `/en/account/hours` | The games whose stores report far past IGDB's time, to take idle time out of; Organize's second tab ([section 4.7](#47-hours-a-store-counted)) |
@@ -1936,6 +1937,13 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
   on what it leaves; with nothing ready, the shelf says so and offers to show every game.
 - **Installing** asks nothing: a small window with Save State's mark shows while it installs, then
   Save State opens.
+- **The first start** (25 Dec 2026, a design pass on installing and starting). Signed out, the app opens on
+  its **welcome**, never on the landing page, which is about getting the app: the mark on its lit shelf,
+  "Welcome to Save State", **Create your shelf** (Crie sua estante) and **Sign in** (Entrar), a line
+  saying it is the same account and the same shelf as on the site, and three cards on what only the app
+  does: Play, hours and saves, each with what it needs. It is one screen, with no steps: setting a shelf
+  up stays the one place for that, after signing up. It shows on every signed-out start and after signing
+  out in the app, and never to someone signed in or in a browser, which its address takes home.
 - **Updates come by themselves.** Each time the app starts, a small window looks for a newer
   version; it downloads and installs one, saying how far it is, then opens Save State.
 - **The installer is public,** on this repository's releases.
@@ -1958,8 +1966,13 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
   closes from the header.
 - Ready to play leaves exactly the games with a file that is still there or a Steam app
   installed, in every view, with counts to match.
+- Signed out, the app opens on the welcome and the landing page never shows; signing out leads there.
 - The installer opens Save State without a click, and a newer release is installed at the next start
   without one.
+
+The first start is based on: Overwolf's guidelines for a first start (a brief welcome, what the app gives shown
+first) and elementary's guide on first launch (no setup wizard). Playnite's first start, a wizard of Next, Next
+before the library, is what the owner had turned down for the installer.
 
 ---
 

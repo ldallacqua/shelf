@@ -3,6 +3,14 @@
  * on, boxes rearranging, numbers counting. Only opacity, position, scale and
  * rotation move (spec 14), and under reduced motion every part is simply there.
  */
+/*
+ * Save State for Windows shows someone not signed in its welcome in place of this page
+ * (features/desktop/welcome-instead.tsx): unseen on the way there.
+ */
+html[data-window='frameless']:not([data-hinted]) #landing {
+  visibility: hidden;
+}
+
 @layer components {
   /*
    * The hero's shelf: bays of real covers in near darkness. Each bay's LED

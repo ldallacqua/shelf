@@ -1,4 +1,26 @@
 {
+  "Welcome": {
+    "metaTitle": "Boas-vindas",
+    "eyebrow": "Save State para Windows",
+    "title": "Boas-vindas ao Save State",
+    "lead": "A mesma estante do site, numa janela própria, com o que só um app no seu PC consegue fazer.",
+    "same": "É a mesma conta e a mesma estante do site.",
+    "cardsHeading": "O que só o app faz",
+    "cards": {
+      "play": {
+        "title": "Aperte Jogar",
+        "body": "Abra um jogo pelo arquivo dele, escolhido uma vez, ou pela Steam. Prontos para jogar então mostra só o que este PC consegue abrir."
+      },
+      "hours": {
+        "title": "Suas horas, contadas",
+        "body": "Enquanto você joga algo que ele consegue abrir, o tempo vai para a sua estante, somado entre seus PCs. Para contar, o app abre com o Windows, na bandeja. Dá para desligar nas Configurações."
+      },
+      "saves": {
+        "title": "Saves com backup",
+        "body": "Num jogo que você abre pelo arquivo, ative: os saves ganham backup quando você para e chegam aos seus outros PCs por uma pasta, pelo OneDrive ou pelo Google Drive."
+      }
+    }
+  },
   "ThisComputer": {
     "title": "Este computador",
     "intro": "O Save State para Windows anota de qual dos seus computadores veio cada sessão de jogo. Dê um nome a este para diferenciá-los. Só você vê.",

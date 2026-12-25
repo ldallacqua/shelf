@@ -27,7 +27,8 @@ steps it is built in.
    **It updates itself:** each time it starts, a small window looks for a newer version and
    installs it before opening Save State. Left open, or in the tray, it also looks every hour: a
    version it finds shows **Update** in Save State's header, and Restart and update installs it.
-2. **Sign in** as on the site. The app remembers it, as a browser does, for seven days after
+2. **Create your shelf or sign in,** from the welcome the app opens on, with the same account as on the site.
+   The app remembers it, as a browser does, for seven days after
    the last use.
 3. **On a game of your own,** under Mine:
    - a game the Steam sync brought in has **Play** at once, through Steam;

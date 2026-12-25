@@ -425,6 +425,10 @@ try {
 
   console.log('\nThe app')
   pass(`opened ${BASE_URL}, and the splash went`)
+  // Nobody is signed in on this fresh profile (spec 7.7).
+  if (new URL(shelf.url()).pathname.endsWith('/welcome')) pass('starts at the welcome, signed out')
+  else fail(`signed out, it started at ${shelf.url()}`)
+  await shot('welcome')
 
   const info = await shelf.evaluate(async () => {
     const tauri = (
@@ -441,6 +445,10 @@ try {
   // The window has no Windows bar: Shelf's header is the bar, with the window's controls.
   // In English, whatever Windows' language, so the controls are found by their English names.
   await shelf.goto(`${BASE_URL}/en`)
+  await until('the landing page giving way to the welcome', 15, async () =>
+    shelf.url().endsWith('/en/welcome'),
+  )
+  pass('the landing page gives way to the welcome')
   // What makes the header the bar is fetched once the page runs, in that window only.
   await shelf
     .waitForFunction(() => document.querySelector('header[data-tauri-drag-region]'), null, {
@@ -1301,6 +1309,9 @@ try {
       .find((each) => each.url().startsWith(BASE_URL))
   await until('Save State in its window', 60, async () => pageAnew() !== undefined)
   const library = pageAnew()!
+  if (/\/(en|pt-BR)?$/.test(new URL(library.url()).pathname))
+    pass('signed in, it starts past the welcome')
+  else fail(`signed in, it started at ${library.url()}`)
   // The bare address, as the header's link opens it.
   await library.goto(`${BASE_URL}/en/u/sample`)
   await library.getByRole('button', { name: 'Ready to play' }).waitFor({ timeout: 15_000 })
@@ -1315,6 +1326,15 @@ try {
   if (survived.ready === 'true' && survived.view === 'wall' && survived.address === '?view=wall')
     pass('opens with Ready to play on, on the wall, as it was left')
   else fail(`after Quit it opened with ${JSON.stringify(survived)}`)
+
+  console.log('\nSigning out')
+  await library
+    .getByRole('button', { name: /, your account$/ })
+    .first()
+    .click()
+  await library.getByRole('menuitem', { name: 'Sign out' }).click()
+  await library.waitForURL(/\/en\/welcome$/, { timeout: 15_000 })
+  pass('leads to the welcome')
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error))
 } finally {
