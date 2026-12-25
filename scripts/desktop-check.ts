@@ -1217,7 +1217,7 @@ try {
       .getByRole('button', { name: /^(Try again|Tentar de novo)$/ })
       .waitFor({ timeout: 20_000 })
     const words = await splash.locator('body').innerText()
-    if (/can't be reached|Não foi possível abrir/.test(words))
+    if (/can't be reached|não respondeu/.test(words))
       pass('says Save State can’t be reached, with Try again and Close')
     else fail(`the splash said: ${words.replace(/\s+/g, ' ')}`)
     if (SHOTS) await splash.screenshot({ path: join(SHOTS, 'splash-unreachable.png') })

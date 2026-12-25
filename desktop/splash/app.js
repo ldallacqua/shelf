@@ -9,7 +9,7 @@ const words = navigator.language.toLowerCase().startsWith('pt')
       downloading: 'Baixando a atualização',
       installing: 'Instalando a atualização',
       opening: 'Abrindo o Save State',
-      title: 'Não foi possível abrir o Save State',
+      title: 'O Save State não respondeu',
       why: 'Confira a conexão com a internet e tente de novo.',
       again: 'Tentar de novo',
       close: 'Fechar',
