@@ -221,7 +221,7 @@
     "pages": {
       "app": {
         "title": "App",
-        "description": "Abrir com o Windows, e o nome deste computador"
+        "description": "Atualizações, abrir com o Windows e o nome deste computador"
       },
       "download-sources": {
         "title": "Fontes de download",
@@ -235,6 +235,21 @@
         "title": "Saves",
         "description": "Quanto dos saves de cada jogo é guardado"
       }
+    },
+    "updates": {
+      "title": "Atualizações",
+      "version": "Versão {version}",
+      "checked": "Última verificação {when}",
+      "body": "O Save State procura uma versão nova a cada hora e só instala quando você mandar.",
+      "check": "Procurar atualizações",
+      "again": "Tentar de novo",
+      "looking": "Procurando uma versão mais nova",
+      "newest": "Você tem a versão mais nova.",
+      "downloading": "Baixando a {version}",
+      "downloadingShare": "Baixando a {version} · {percent}%",
+      "ready": "O Save State {version} está pronto.",
+      "failed": "Não deu para procurar atualizações. Confira a conexão com a internet e tente de novo.",
+      "old": "Atualize o Save State para Windows para procurar por aqui."
     },
     "startWithWindows": {
       "title": "Abrir com o Windows",
@@ -460,11 +475,12 @@
     "title": "O Save State {version} está pronto",
     "body": "O Save State fecha e abre de novo, atualizado, em alguns segundos. As horas que ele está contando ficam guardadas.",
     "downloads": "Os downloads em andamento pausam: retome-os em Downloads.",
-    "busy": "O Save State está fazendo backup dos saves de um jogo. Tente de novo em instantes.",
+    "waiting": "O Save State está fazendo backup dos saves de um jogo. Ele reinicia assim que terminar.",
     "failed": "Não deu para atualizar. Tente de novo em instantes.",
     "later": "Depois",
     "restart": "Reiniciar e atualizar",
-    "restarting": "Reiniciando…"
+    "restarting": "Reiniciando…",
+    "again": "Tentar de novo"
   },
   "PlaceTrouble": {
     "signed-out": {

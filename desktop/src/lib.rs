@@ -412,6 +412,8 @@ pub fn run() {
             commands::sign_out_save_cloud,
             commands::update_ready,
             commands::install_update,
+            commands::updates_now,
+            commands::look_for_updates,
         ])
         .setup(|app| {
             let shelf = shelf_url();
@@ -480,6 +482,8 @@ pub fn run() {
                     .permission("allow-sign-out-save-cloud")
                     .permission("allow-update-ready")
                     .permission("allow-install-update")
+                    .permission("allow-updates-now")
+                    .permission("allow-look-for-updates")
                     // The window's own controls, in Shelf's header: this window only.
                     .permission("core:window:allow-minimize")
                     .permission("core:window:allow-toggle-maximize")
@@ -553,10 +557,10 @@ pub fn run() {
             app.manage(device);
             // Closed to the tray it may run for days: an update found meanwhile waits for the owner's word.
             app.manage(updates::Updates::default());
-            updates::watch(app.handle());
 
             autostart::first_start(&folder);
             tray::add(app.handle())?;
+            updates::watch(app.handle());
             // No script can press the tray's Quit either: `pnpm desktop:check` has the app quit the
             // same way once the file it names appears, to see what the page kept survive it.
             #[cfg(debug_assertions)]

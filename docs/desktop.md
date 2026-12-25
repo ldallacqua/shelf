@@ -26,7 +26,8 @@ steps it is built in.
    Windows account only and without administrator, and Save State opens.
    **It updates when you say so:** soon after it starts, and every hour while it is open or in the
    tray, it looks for a newer version. One it finds shows **Update** in Save State's header, and
-   Restart and update installs it. An app of 0.19.0 or before installs one by itself as it starts.
+   Restart and update installs it; so do the tray's menu and Settings, whose App page also looks at
+   once, with **Check for updates**. An app of 0.19.0 or before installs one by itself as it starts.
 2. **Create your shelf or sign in,** from the welcome the app opens on, with the same account as on the site.
    The app remembers it, as a browser does, for seven days after
    the last use.

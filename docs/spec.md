@@ -1949,6 +1949,10 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
   botão"). The app looks for a newer version soon after it starts and every hour while it runs, and
   downloads one without a word. Then the header shows **Update** (Atualizar): it names the version, with
   **Restart and update** and **Later**. Nothing is installed until I say so, however often the app starts.
+  While a game's saves are being backed up it waits, saying so, and restarts by itself once they are; Later
+  calls that off. The tray's menu offers the same update, for when the page can't open, and **Updates**, first
+  on Settings' App page, says the version I have and when a newer one was last looked for, with **Check for
+  updates** (Procurar atualizações) to look now.
 - **The installer is public,** on this repository's releases.
 - **Hours,** built after Play: the time a game the app can start is open, however it was opened, is added
   to its PC copy, as a store's hours are, but paused once no key, mouse or controller has moved for
@@ -1972,7 +1976,7 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
 - Signed out, the app opens on the welcome and the landing page never shows, but for the exception above;
   signing out leads there.
 - The installer opens Save State without a click, and a newer release shows Update in the header and is
-  installed only once I press it.
+  installed only once I press it, there, in Settings or in the tray.
 
 The first start is based on: Overwolf's guidelines for a first start (a brief welcome, what the app gives shown
 first) and elementary's guide on first launch (no setup wizard). Playnite's first start, a wizard of Next, Next
@@ -2839,4 +2843,4 @@ Made on 25 Oct 2026 for playing a game (7.7), with the owner's choice of Tauri:
 | 39 | Save State's header is the app's title bar | Windows' bar above the header, and the name twice |
 | 40 | Ready to play is this computer's choice, kept on it | A filter in the address, which means nothing on another computer |
 | 41 | Installers and updates are releases of this repository, made public by the owner | A public repository of installers only, the code staying private |
-| 42 | The app looks for an update and downloads it, and installs it only from the button in its header (the owner, 25 Dec 2026, in place of installing one at every start) | Installing it as the app starts, or as it closes |
+| 42 | The app looks for an update and downloads it, and installs it only from the button in its header, or from Settings or the tray (the owner, 25 Dec 2026, in place of installing one at every start) | Installing it as the app starts, or as it closes |

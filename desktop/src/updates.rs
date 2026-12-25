@@ -4,14 +4,19 @@
 //! app, and the installer opens the new version.
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+use crate::saves::Saves;
 use crate::tracker::Tracker;
 
+/// Said to Shelf's page when what `UpdatesView` says changes, so its button shows at once rather
+/// than at its next look (`updates.ts`). The page needs no permission to hear it.
+const CHANGED: &str = "window.dispatchEvent(new Event('shelf:updates'))";
 /// How long after the app starts it first looks: Shelf's page comes first.
 const FIRST_LOOK: Duration = Duration::from_secs(10);
 /// How often it looks after that.
@@ -30,9 +35,30 @@ struct Ready {
     bytes: Vec<u8>,
 }
 
-/// What is waiting to be installed, if anything.
+/// What a look under way is doing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+enum Work {
+    #[default]
+    None,
+    Looking,
+    Downloading {
+        version: String,
+        percent: Option<u8>,
+    },
+}
+
+/// What is waiting to be installed, if anything, and where looking for it stands.
 #[derive(Default)]
-pub struct Updates(Mutex<Option<Ready>>);
+pub struct Updates {
+    kept: Mutex<Option<Ready>>,
+    work: Mutex<Work>,
+    /// When a look last found out, in milliseconds.
+    checked_at: Mutex<Option<u64>>,
+    /// One look at a time, the hourly one and the owner's.
+    looking: tokio::sync::Mutex<()>,
+    /// The tray was asked to install, and waits for a game's saves.
+    from_tray: AtomicBool,
+}
 
 /// What the page is told of it.
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -40,13 +66,53 @@ pub struct ReadyView {
     pub version: String,
 }
 
+/// Updates as Settings says them: this version, when a newer one was last looked for, and the state.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdatesView {
+    pub version: String,
+    pub checked_at: Option<u64>,
+    #[serde(flatten)]
+    pub state: StateView,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(tag = "state", rename_all = "lowercase")]
+pub enum StateView {
+    Rest,
+    Looking,
+    Downloading { newer: String, percent: Option<u8> },
+    Ready { newer: String },
+}
+
 impl Updates {
+    pub fn view(&self, version: &str) -> UpdatesView {
+        let state = match self.work.lock().unwrap().clone() {
+            Work::Downloading { version, percent } => StateView::Downloading {
+                newer: version,
+                percent,
+            },
+            Work::Looking => StateView::Looking,
+            Work::None => match self.ready() {
+                Some(ready) => StateView::Ready {
+                    newer: ready.version,
+                },
+                None => StateView::Rest,
+            },
+        };
+        UpdatesView {
+            version: version.into(),
+            checked_at: *self.checked_at.lock().unwrap(),
+            state,
+        }
+    }
+
     pub fn ready(&self) -> Option<ReadyView> {
         #[cfg(debug_assertions)]
         if let Some(version) = stand_in() {
             return Some(ReadyView { version });
         }
-        self.0.lock().unwrap().as_ref().map(|ready| ReadyView {
+        self.kept.lock().unwrap().as_ref().map(|ready| ReadyView {
             version: ready.update.version.clone(),
         })
     }
@@ -57,7 +123,7 @@ impl Updates {
         if stand_in().is_some() {
             return Err("the stand-in installs nothing".into());
         }
-        let ready = self.0.lock().unwrap();
+        let ready = self.kept.lock().unwrap();
         let Some(ready) = ready.as_ref() else {
             return Err("no update is waiting".into());
         };
@@ -79,6 +145,10 @@ fn stand_in() -> Option<String> {
 
 /// Starts looking, in a release build: a development build has no releases to compare itself with.
 pub fn watch(app: &AppHandle) {
+    #[cfg(debug_assertions)]
+    if let Some(version) = stand_in() {
+        crate::tray::update_ready(app, &version);
+    }
     if cfg!(debug_assertions) {
         return;
     }
@@ -92,9 +162,70 @@ pub fn watch(app: &AppHandle) {
     });
 }
 
-/// One look: a newer version is downloaded and kept, in place of an older one kept before, so the
-/// owner's one restart always leads to the newest. Whether it could find out.
+/// Looks now, for the owner who asked in Settings, after a look already under way. Whether it could
+/// find out.
+pub async fn look_now(app: &AppHandle) -> bool {
+    look(app).await
+}
+
+/// Installs what waits, asked from the tray: once no game's saves are being written, which the
+/// installer would cut short. Shelf opens when it could not, whose page offers it again.
+pub fn install_from_tray(app: &AppHandle) {
+    if app.state::<Updates>().from_tray.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        while app.state::<Saves>().any_busy() {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let updates = app.state::<Updates>();
+        if let Err(error) = updates.install() {
+            eprintln!("could not install the update: {error}");
+            crate::show_shelf(&app);
+        }
+        updates.from_tray.store(false, Ordering::SeqCst);
+    });
+}
+
+fn working(app: &AppHandle, work: Work) {
+    let updates = app.state::<Updates>();
+    let mut now = updates.work.lock().unwrap();
+    if *now == work {
+        return;
+    }
+    *now = work;
+    drop(now);
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.eval(CHANGED);
+    }
+}
+
+/// One look, one at a time, with what it is doing told as it goes.
 async fn look(app: &AppHandle) -> bool {
+    let updates = app.state::<Updates>();
+    let _one = updates.looking.lock().await;
+    working(app, Work::Looking);
+    // A development build has nothing to look for, and no test talks to GitHub.
+    let found = if cfg!(debug_assertions) {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        true
+    } else {
+        find(app).await
+    };
+    if found {
+        *updates.checked_at.lock().unwrap() = Some(crate::commands::now());
+    }
+    if let Some(ready) = updates.ready() {
+        crate::tray::update_ready(app, &ready.version);
+    }
+    working(app, Work::None);
+    found
+}
+
+/// A newer version is downloaded and kept, in place of an older one kept before, so the owner's one
+/// restart always leads to the newest. Whether it could find out.
+async fn find(app: &AppHandle) -> bool {
     let updates = app.state::<Updates>();
     let ending = app.clone();
     let Ok(updater) = app
@@ -122,9 +253,25 @@ async fn look(app: &AppHandle) -> bool {
     if updates.ready().is_some_and(|kept| kept.version == update.version) {
         return true;
     }
-    match update.download(|_, _| {}, || {}).await {
+    let version = update.version.clone();
+    let telling = |percent| {
+        working(
+            app,
+            Work::Downloading {
+                version: version.clone(),
+                percent,
+            },
+        );
+    };
+    telling(None);
+    let mut arrived = 0;
+    let arriving = |chunk: usize, total: Option<u64>| {
+        arrived += chunk as u64;
+        telling(share(arrived, total));
+    };
+    match update.download(arriving, || {}).await {
         Ok(bytes) => {
-            *updates.0.lock().unwrap() = Some(Ready { update, bytes });
+            *updates.kept.lock().unwrap() = Some(Ready { update, bytes });
             true
         }
         Err(error) => {
@@ -134,9 +281,46 @@ async fn look(app: &AppHandle) -> bool {
     }
 }
 
+/// How much has arrived, in whole percent, where GitHub said how much there is.
+fn share(arrived: u64, total: Option<u64>) -> Option<u8> {
+    let total = total.filter(|total| *total > 0)?;
+    Some((arrived.min(total) * 100 / total) as u8)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_has_arrived_is_whole_percents() {
+        assert_eq!(share(0, Some(300)), Some(0));
+        assert_eq!(share(299, Some(300)), Some(99));
+        assert_eq!(share(400, Some(300)), Some(100));
+        assert_eq!(share(10, None), None);
+        assert_eq!(share(10, Some(0)), None);
+    }
+
+    #[test]
+    fn settings_is_told_where_looking_stands() {
+        let updates = Updates::default();
+        let json = |updates: &Updates| serde_json::to_value(updates.view("0.19.1")).unwrap();
+        assert_eq!(
+            json(&updates),
+            serde_json::json!({ "version": "0.19.1", "checkedAt": null, "state": "rest" })
+        );
+        *updates.checked_at.lock().unwrap() = Some(5);
+        *updates.work.lock().unwrap() = Work::Downloading {
+            version: "0.20.0".into(),
+            percent: Some(40),
+        };
+        assert_eq!(
+            json(&updates),
+            serde_json::json!({
+                "version": "0.19.1", "checkedAt": 5,
+                "state": "downloading", "newer": "0.20.0", "percent": 40
+            })
+        );
+    }
 
     #[test]
     fn nothing_waits_until_one_is_downloaded() {

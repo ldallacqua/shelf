@@ -2201,7 +2201,7 @@
       },
       "desktop": {
         "title": "Save State para Windows",
-        "body": "O app é gratuito para instalar e usar com a sua conta. Ao abrir, ele procura uma versão mais nova no GitHub e a instala. Ele roda no seu computador com as suas permissões e faz lá só o que você pede: abrir um jogo, contar suas horas, baixar, fazer backup de saves ou restaurá-los."
+        "body": "O app é gratuito para instalar e usar com a sua conta. Ele procura versões mais novas no GitHub e instala uma quando você manda. Ele roda no seu computador com as suas permissões e faz lá só o que você pede: abrir um jogo, contar suas horas, baixar, fazer backup de saves ou restaurá-los."
       },
       "downloads": {
         "title": "Downloads",

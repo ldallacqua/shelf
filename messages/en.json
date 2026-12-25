@@ -2201,7 +2201,7 @@
       },
       "desktop": {
         "title": "Save State for Windows",
-        "body": "The app is free to install and to use with your account. When it opens, it looks for a newer version on GitHub and installs it. It runs on your computer with your permissions, and does there only what you ask of it: start a game, count your hours, download, back up or restore saves."
+        "body": "The app is free to install and to use with your account. It looks for newer versions on GitHub, and installs one when you say so. It runs on your computer with your permissions, and does there only what you ask of it: start a game, count your hours, download, back up or restore saves."
       },
       "downloads": {
         "title": "Downloads",

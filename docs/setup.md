@@ -357,8 +357,8 @@ sign-in failing.
 8. **Save State for Windows.** Installed apps open the old address until a release says otherwise. Once
    step 4 checks out, merge the pull requests that move the app to the domain
    (`rebrand/desktop-domain`, then `rebrand/apex-domain` for the bare domain), then raise the version and publish a release
-   ([the desktop guide](desktop.md), `pnpm desktop:release`). Each app updates at its next start
-   and opens `savestate.gg`, where it asks for a sign-in once more. Never before step 4: that
+   ([the desktop guide](desktop.md), `pnpm desktop:release`). Each app offers it in its
+   header, and once updated opens `savestate.gg`, where it asks for a sign-in once more. Never before step 4: that
    release gives the app's commands (Play, saves, downloads) to pages on `savestate.gg` and
    `www.savestate.gg`, which must be this project's by then.
 9. **Google Drive in the app** can now be published at Google: its branding wants a home page, a

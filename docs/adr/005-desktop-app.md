@@ -199,9 +199,16 @@ page as before.
   version (again after 5 minutes when it couldn't ask) and downloads it without a word, taking a newer one in
   place of one it already holds. Shelf's header then shows Update beside the downloads. It opens a small
   panel naming the version, with Restart and update, and Later. The installer, passive, ends the app, the
-  hours being counted kept first, and opens the new version. It waits while a game's saves are being
-  backed up or put back; downloads under way pause, as at any quit. The download is about 3 MB and is
+  hours being counted kept first, and opens the new version. While a game's saves are being backed up or
+  put back the app answers `busy`: the page says so and asks again every 2 seconds, so the restart comes by
+  itself, and Later calls it off. Downloads under way pause, as at any quit. The download is about 3 MB and is
   kept in memory alone: an app closed without updating looks again at its next start.
+- **Where else:** Settings' App page has **Updates** first: this version, when the app last looked, and
+  Check for updates, which looks at once. Two commands serve it, `updates_now` and `look_for_updates`; an
+  app without them is told to update. The app says each change on the page (`shelf:updates`, as `shelf:played`),
+  so the button shows within a second, and the header's look every minute stays in case one is missed. The
+  tray's menu has "Update to {version}" under Open while one waits: the splash no longer heals an app whose
+  page can't open, and this does.
 - **Before that:** from 0.2.0 to 0.19.0 the splash looked at every start and installed what it found before
   opening Shelf, as Discord does, and from 0.16.0 the button came too (9 Nov 2026, the owner: "aparece um
   botão de atualizar no app que reinicia"). Those versions still take their next update by themselves.

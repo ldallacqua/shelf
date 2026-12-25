@@ -4,38 +4,78 @@ import { ArrowDownCircleIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
 
+import { useAccount } from '@/features/owner/account'
 import { Button } from '@/ui/button'
+import { cn } from '@/ui/cn'
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/ui/popover'
 
 import { AppWords } from './app-words'
-import { refusalOf } from './tauri'
 import { downloads } from './sources'
-import { updates, type Ready } from './updates'
+import {
+  callOffRestart,
+  restartAndUpdate,
+  updates,
+  UPDATES_EVENT,
+  useInstalling,
+  type Installing,
+  type Ready,
+} from './updates'
 
-/** How often the header asks whether an update is waiting: the app itself looks far less often. */
+/** How often the header asks whether an update is waiting, in case it missed the app's word. */
 const LOOK_EVERY = 60 * 1000
 
-/** Where a restart stands: not asked, under way, or refused because saves are being written, or failed. */
-export type Installing = 'no' | 'yes' | 'busy' | 'failed'
+/** A button that is at work: there, but nothing to press. */
+export const WORKING =
+  'cursor-default opacity-60 hover:shadow-none motion-safe:active:translate-y-0'
+
+/** Restarts into the update; while that is under way it stays, and keeps the keyboard's focus. */
+export function RestartButton({
+  installing,
+  onInstall,
+  className,
+}: {
+  installing: Installing
+  onInstall: () => void
+  className?: string
+}) {
+  const t = useTranslations('AppUpdate')
+  const busy = installing === 'yes' || installing === 'waiting'
+  return (
+    <Button
+      variant="primary"
+      size="sm"
+      aria-disabled={busy || undefined}
+      onClick={busy ? undefined : onInstall}
+      className={cn(busy && WORKING, className)}
+    >
+      {busy ? t('restarting') : t(installing === 'failed' ? 'again' : 'restart')}
+    </Button>
+  )
+}
 
 /** The button and what it opens, drawn from what it is given. */
 export function AppUpdateView({
   ready,
   downloading,
   installing,
+  quiet = false,
   onInstall,
+  onLater,
 }: {
   ready: Ready
   /** Whether a download or an extraction is under way, which the restart pauses. */
   downloading: boolean
   installing: Installing
+  /** Beside a page's own main action, which stays the one that stands out: signed out. */
+  quiet?: boolean
   onInstall: () => void
+  onLater: () => void
 }) {
   const t = useTranslations('AppUpdate')
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="primary" size="sm" className="mx-1 self-center">
+        <Button variant={quiet ? 'secondary' : 'primary'} size="sm" className="mx-1 self-center">
           <ArrowDownCircleIcon aria-hidden="true" />
           {t('button')}
         </Button>
@@ -45,21 +85,22 @@ export function AppUpdateView({
           <p className="font-medium">{t('title', { version: ready.version })}</p>
           <p className="text-sm text-pretty text-muted">{t('body')}</p>
           {downloading ? <p className="text-sm text-pretty text-muted">{t('downloads')}</p> : null}
-          {installing === 'busy' || installing === 'failed' ? (
+          <p role="status" className="text-sm text-pretty empty:hidden">
+            {installing === 'waiting' ? t('waiting') : null}
+          </p>
+          {installing === 'failed' ? (
             <p role="alert" className="text-sm text-pretty">
-              {t(installing)}
+              {t('failed')}
             </p>
           ) : null}
         </div>
         <div className="flex justify-end gap-2">
           <PopoverClose asChild>
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={onLater}>
               {t('later')}
             </Button>
           </PopoverClose>
-          <Button variant="primary" size="sm" disabled={installing === 'yes'} onClick={onInstall}>
-            {installing === 'yes' ? t('restarting') : t('restart')}
-          </Button>
+          <RestartButton installing={installing} onInstall={onInstall} />
         </div>
       </PopoverContent>
     </Popover>
@@ -69,7 +110,8 @@ export function AppUpdateView({
 function Asking() {
   const [ready, setReady] = useState<Ready | null>(null)
   const [downloading, setDownloading] = useState(false)
-  const [installing, setInstalling] = useState<Installing>('no')
+  const installing = useInstalling()
+  const signedOut = useAccount().status === 'visitor'
 
   const look = useCallback(async () => {
     if (document.hidden) return
@@ -94,9 +136,11 @@ function Asking() {
     const quietly = () => void look().catch(() => undefined)
     quietly()
     const timer = setInterval(quietly, LOOK_EVERY)
+    window.addEventListener(UPDATES_EVENT, quietly)
     document.addEventListener('visibilitychange', quietly)
     return () => {
       clearInterval(timer)
+      window.removeEventListener(UPDATES_EVENT, quietly)
       document.removeEventListener('visibilitychange', quietly)
     }
   }, [look])
@@ -107,14 +151,9 @@ function Asking() {
       ready={ready}
       downloading={downloading}
       installing={installing}
-      onInstall={() => {
-        setInstalling('yes')
-        // The app ends as the installer starts: coming back means it could not.
-        updates.install().then(
-          () => setInstalling('failed'),
-          (error: unknown) => setInstalling(refusalOf(error) === 'busy' ? 'busy' : 'failed'),
-        )
-      }}
+      quiet={signedOut}
+      onInstall={restartAndUpdate}
+      onLater={callOffRestart}
     />
   )
 }
