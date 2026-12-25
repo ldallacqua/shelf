@@ -19,7 +19,7 @@ steps it is built in.
 
 ## 1. Using it
 
-1. **Install it** from `Shelf_<version>_x64-setup.exe`, on
+1. **Install it** from `Save-State_<version>_x64-setup.exe` (`Shelf_…` until 0.19.0), on
    [this repository's latest release](https://github.com/ldallacqua/shelf/releases/latest).
    Windows warns the first time, since the installer is not signed (ADR 005): **More info**,
    then **Run anyway**. Then it asks nothing: a small window shows while it installs, for this
@@ -98,7 +98,7 @@ to forget the rest.
 | Command | Does |
 | --- | --- |
 | `pnpm desktop:dev` | The app against the local server, `http://localhost:3300`, rebuilt when its Rust changes. Start `pnpm serve:test` (or `pnpm dev`) first. |
-| `pnpm desktop:build` | The installer, a release build that opens production, `https://savestate.gg`: `desktop/target/release/bundle/nsis/Shelf_<version>_x64-setup.exe` |
+| `pnpm desktop:build` | The installer, a release build that opens production, `https://savestate.gg`: `desktop/target/release/bundle/nsis/Save State_<version>_x64-setup.exe` |
 | `pnpm desktop:test` | The Rust side's tests (`cargo test`) |
 | `pnpm desktop:release` | From a clean `main` that is GitHub's: the installer for the version in `tauri.conf.json`, signed with the key in `.env.local`, and `latest.json`, published as the release `desktop-v{version}`, which every installed app finds at its next start ([step 6](#step-6-updates-and-the-installer-in-one-step)) |
 | `pnpm desktop:check` | The app against `pnpm serve:test`, driven through its web view's debugging port: signs in as the made-up owner and checks that the pages show what a browser shows ([section 5](#5-checking-it)) |
@@ -126,7 +126,8 @@ desktop/
   splash/                The one local page, the splash: an update, then Save State, or "Save State can't
                          be reached" with Try again
   installer/             The installer's template: Tauri's, with its pages taken out
-                         and its one page drawn as the splash
+                         and its one page drawn as the splash; and the check of an upgrade
+                         from Shelf (upgrade-check.ps1, run by GitHub only)
   icons/                 Made from src/app/icon.svg by `pnpm desktop:icons` (the Tauri CLI's `icon`
                          command; the 16px frame from icon-16.svg, drawn on whole pixels), Windows' only
   src/
@@ -394,6 +395,14 @@ icon, "INSTALANDO O SHELF", the bar, in Windows' dark), and opens the app; `pnpm
 sees the splash open Save State and go, and say Save State can't be reached when nothing answers. An
 update arriving is seen only with a second release: 0.2.0 is the first.
 
+**The name (25 Dec 2026).** The app installs as Save State, and takes the place of one installed as
+Shelf, its name until 0.19.0 ([ADR 011](adr/011-save-state.md#the-desktop-apps-productname-waited)).
+`.github/workflows/desktop-upgrade.yml` proves it whenever the installer changes: seven computers of
+GitHub's, each with the app as someone may have it (0.18.0, 0.19.0, starting with Windows turned off in
+the app or in Windows, a shortcut deleted, a folder of their own, none), take the new installer, and
+one lets 0.19.0 find, check and install the update by itself. **Never run it on a computer someone uses:** it installs
+and removes the app under its real name.
+
 Two things the window kept were fixed on the way: the size and place it remembers no longer
 include whether it had Windows' bar (0.1.0 remembered yes, and would have put it back), and a
 development build with a profile of its own no longer reads or writes the installed app's
@@ -604,6 +613,7 @@ the place changes, from a service too ([issue 170](https://github.com/ldallacqua
 | --- | --- |
 | Windows says it protected the PC | The installer is not signed: More info, Run anyway |
 | "Save State can't be reached" | No internet, or the site is down: Try again when it is back |
+| Something on this computer still says Shelf | An app older than the rename: it takes the new name with its next update. Data folders (`com.ldallacqua.shelf`) and Shelf saves keep theirs (ADR 011) |
 | An update never arrives | The app looks at `latest.json` on this repository's latest release, for five seconds at each start: if GitHub is slow it goes on to Save State and tries the next time. A release whose signature is not made with the key in `.env.local` is refused by every installed app |
 | The key in `.env.local` is lost | Installed apps cannot be updated any more: make a new key, put its public half in `tauri.conf.json`, and install that version by hand once |
 | Play says the file is gone | The game moved or was uninstalled: Choose the file again |

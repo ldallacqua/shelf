@@ -23,7 +23,9 @@ name changes in a pull request of its own). Two branches, in this order, and the
 - **0.19.0 carries it, published with the owner's OK on 25 Dec 2026**, once the owner had signed in on
   `savestate.gg` (session G, steps 4 and 8): the app opens the domain,
   says Save State in its own words, and has the new mark. It asks for a sign-in once more, since the address is new.
-  The installer, its folder and the executable still say Shelf (ADR 011, "The desktop app's `productName` waits").
+  Its installer, folder and executable still say Shelf; the next release renames them (`desktop/save-state-name`,
+  [ADR 011](adr/011-save-state.md#the-desktop-apps-productname-waited)): the installer takes the former install's
+  place and keeps the sign-in. Publishing it is the owner's call.
 - **Later:** the old address redirects to the domain (step 10), once the installed apps have updated; until
   then an app from before step 8 would be sent to the browser.
 
