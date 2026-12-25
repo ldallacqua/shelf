@@ -55,8 +55,8 @@ export function UpdateSettingsView({
     return (
       <SettingsSection title={t('title')} scope="device">
         <div aria-hidden="true" className="grid max-w-xl gap-1">
-          <GhostText className="w-56" />
-          <GhostText className="w-80 text-sm" />
+          <GhostText className="w-56 max-w-full" />
+          <GhostText className="w-80 max-w-full text-sm" />
         </div>
       </SettingsSection>
     )
