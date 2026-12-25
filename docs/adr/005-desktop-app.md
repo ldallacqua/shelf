@@ -198,8 +198,8 @@ page as before.
   owner presses **Update**. Ten seconds after it starts, and every hour while it runs, the app looks for a newer
   version (again after 5 minutes when it couldn't ask) and downloads it without a word, taking a newer one in
   place of one it already holds. Shelf's header then shows Update beside the downloads. It opens a small
-  panel naming the version, with Restart and update, and Later. The installer, passive, ends the app, the
-  hours being counted kept first, and opens the new version. While a game's saves are being backed up or
+  panel naming the version, with Restart and update, and Later. The installer opens its window already
+  updating (section 10), the hours being counted are kept, and the new version opens. While a game's saves are being backed up or
   put back the app answers `busy`: the page says so and asks again every 2 seconds, so the restart comes by
   itself, and Later calls it off. Downloads under way pause, as at any quit. The download is about 3 MB and is
   kept in memory alone: an app closed without updating looks again at its next start.
@@ -217,7 +217,7 @@ page as before.
 - **Its look** (25 Dec 2026): the site's, always in the default colorway, since it can't know the one a person
   chose there. The mark on a lit shelf (`src/ui/lit-mark.tsx`, photographed by `pnpm desktop:art`), the
   site's fonts, and its colors written out in `desktop/splash/style.css`, which a unit test holds to the
-  tokens (`src/ui/tokens/desktop.test.ts`). The welcome page draws the same mark, and the installer will.
+  tokens (`src/ui/tokens/desktop.test.ts`). The welcome page draws the same mark.
 - **Where it opens** (25 Dec 2026): on the site's first page, or on its welcome (`/welcome`, spec 7.7)
   when nobody is signed in. `start` reads the cookie the site sets beside a sign-in
   (`shelf_signed_in`: that someone is, never who) from the web view the splash and the main window
@@ -229,11 +229,34 @@ page as before.
 
 ### 10. Installing in one step
 
-The installer is Tauri's NSIS installer with a template of our own: Tauri's, as CLI 2.12.4 ships
-it, with its pages taken out. It asks nothing. While it installs (for this Windows account, as
-before) it shows one small window like the splash, with Shelf's mark and a bar; it closes Shelf
-if it is open, adds the Start menu and desktop shortcuts, and opens Shelf. An update runs the
-same installer. Uninstalling is from Windows' settings, as before.
+**One window with one button** (25 Dec 2026, the owner: "queria um instalador muito bonito estilo o Hydra 5.0,
+do meu app sentinela e talz. Hoje o nosso é só uma splash que mostra atualizando"). Not a wizard: there is no
+next step to press through, which the owner had turned down on 25 Oct 2026.
+
+- **What it shows:** a shelf of made-up games in a dark room, the mark standing among them. The light along
+  the shelf is the progress, and lights each game it reaches. It is always dark, whatever Windows' theme: the
+  light is the picture, and needs the dark. Its colors are the site's, which a unit test holds it to
+  (`src/ui/tokens/desktop.test.ts`).
+- **What it offers:** Install, naming the folder, which a quiet link changes; Update, over an older version;
+  Open Save State, with Reinstall, over the same one; and Open over a newer one, which it never replaces. When
+  it fails it says why, in a sentence, with Try again.
+- **How it is made:** the installer stays Tauri's NSIS one, with a template of our own
+  (`desktop/installer/installer.nsi`), since the updater, the uninstaller and the upgrade from Shelf are built on
+  it. The window is a plugin of NSIS's in Rust (`desktop/installer/plugin`), drawn with Direct2D. **Not a web view,**
+  though the site's own components could then be used: WebView2 may be missing, and installing it is one of the
+  steps the window shows. The plugin is built by `beforeBundleCommand`, for the 32 bits NSIS runs in, and
+  carries what it needs of Microsoft's C++ library. Where its window can't be made, NSIS's own small one shows instead.
+- **By keyboard and by ear:** every word and button is in Windows' UI Automation, which Narrator reads, and
+  progress is announced. With Windows' animations off nothing moves but the light; with high contrast on, the
+  window is Windows' colors alone. A button pauses the ambient motion.
+- **Closing the app that is open:** the installer sets an event of Windows' (`Local\com.ldallacqua.shelf.quit`,
+  `desktop/src/quit.rs`), and the app ends once no game's saves are being written. A version from before it
+  is ended as Tauri's installer would.
+- **The handoff:** the app it opens is given `--installed`. Its splash stays unseen unless Save State can't be
+  reached or takes 15 seconds, and the installer's window goes once the app's is there. An app
+  updated while it sat in the tray opens too: the person who pressed Update is waiting for it.
+- **An update** runs the same installer (`/UPDATE`), which has had its answer and starts at once.
+- **For this Windows account only,** without administrator, as before; uninstalling is from Windows' settings.
 
 **25 Dec 2026:** the app is installed as Save State, and the installer takes the place of one installed as
 Shelf, moving its shortcuts and its start with Windows ([ADR 011](011-save-state.md#the-desktop-apps-productname-waited)).
