@@ -95,6 +95,30 @@ pub fn focused(root: &ComObject<Root>, id: Id) {
     let _ = unsafe { UiaRaiseAutomationEvent(&part, UIA_AutomationFocusChangedEventId) };
 }
 
+/// The elements are others now, for whoever keeps a list of them.
+pub fn rebuilt(root: &ComObject<Root>) {
+    let whole = root.to_interface::<IRawElementProviderSimple>();
+    let _ = unsafe {
+        UiaRaiseStructureChangedEvent(&whole, StructureChangeType_ChildrenInvalidated, std::ptr::null_mut(), 0)
+    };
+}
+
+fn changed(root: &ComObject<Root>, id: Id, property: UIA_PROPERTY_ID, from: VARIANT, to: VARIANT) {
+    let part: IRawElementProviderSimple =
+        Part { seen: root.seen.clone(), id, root: root.to_interface() }.into();
+    let _ = unsafe { UiaRaiseAutomationPropertyChangedEvent(&part, property, &from, &to) };
+}
+
+/// A button that says something else now.
+pub fn renamed(root: &ComObject<Root>, id: Id, from: &str, to: &str) {
+    changed(root, id, UIA_NamePropertyId, from.into(), to.into());
+}
+
+/// The progress bar has moved on.
+pub fn progressed(root: &ComObject<Root>, from: u32, to: u32) {
+    changed(root, Id::Number, UIA_RangeValueValuePropertyId, f64::from(from).into(), f64::from(to).into());
+}
+
 impl Root_Impl {
     fn part(&self, id: Id) -> IRawElementProviderFragment {
         Part { seen: self.seen.clone(), id, root: self.to_interface() }.into()
@@ -228,6 +252,16 @@ impl IRawElementProviderSimple_Impl for Part_Impl {
                 UIA_IsKeyboardFocusablePropertyId => (item.look.pressed() && item.enabled).into(),
                 UIA_HasKeyboardFocusPropertyId => (seen.focus == Some(item.id)).into(),
                 UIA_IsContentElementPropertyId | UIA_IsControlElementPropertyId => true.into(),
+                // What went wrong goes with the button that answers it.
+                UIA_FullDescriptionPropertyId => {
+                    let refused = seen.items.iter().any(|item| item.id == Id::Main && !item.enabled);
+                    let about = match item.id {
+                        Id::Again => Id::Reason,
+                        Id::Link if refused => Id::Line,
+                        _ => return nothing(),
+                    };
+                    seen.items.iter().find(|item| item.id == about).map_or("", Item::name).into()
+                }
                 // The window's name for itself is a heading, once.
                 UIA_HeadingLevelPropertyId if matches!(item.look, Look::Wordmark | Look::Title) => {
                     let level = if item.look == Look::Wordmark { HeadingLevel1 } else { HeadingLevel2 };

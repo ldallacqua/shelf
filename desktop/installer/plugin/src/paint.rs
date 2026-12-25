@@ -36,6 +36,8 @@ pub struct Touch {
 pub struct Kit {
     pub letters: Letters,
     pub shelf: Option<Shelf>,
+    /// Draws the window's border: Windows does it from 11 on.
+    pub border: bool,
 }
 
 const WHITE: Color = rgb(0xffffff);
@@ -60,7 +62,14 @@ pub fn draw(pen: &Pen, kit: &Kit, stage: &Stage, touch: Touch, system: Option<&S
         // The scene couldn't be made: the words are still there to read and press.
         (None, None) => pen.fill(window, shelf::WALL.a(1.0)),
     }
+    if kit.border && system.is_none() {
+        pen.outline(window, 0.0, 1.0, shelf::LINE_STRONG.a(1.0));
+    }
     for actor in &stage.cast {
+        // Nothing fades in the system's colors, so what goes is gone: two steps would be one over the other.
+        if system.is_some() && actor.going() {
+            continue;
+        }
         let (shown, below) = actor.pose(stage.manner.still);
         if shown <= 0.0 {
             continue;

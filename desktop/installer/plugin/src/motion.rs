@@ -133,6 +133,9 @@ const ENTRY: f32 = 1100.0;
 /// The most of the shelf the light runs in a second.
 const FASTEST: f32 = 0.55;
 
+/// How long the rest of the light takes once Save State is there, which is not kept waiting.
+const HURRY: f32 = 160.0;
+
 /// An element on the screen, coming, there or going.
 #[derive(Clone, Debug)]
 pub struct Actor {
@@ -185,6 +188,8 @@ pub struct Stage {
     shown: f32,
     breathing: bool,
     creeping: bool,
+    /// Save State is there, and this was left to run.
+    hurry: Option<f32>,
     picked: [Ease; GAMES],
     turn: usize,
     until_next: f32,
@@ -209,6 +214,7 @@ impl Stage {
             shown: 0.0,
             breathing: false,
             creeping: false,
+            hurry: None,
             picked: [Ease { from: 0.0, to: 0.0, since: 1e6 }; GAMES],
             turn: 0,
             until_next: 0.0,
@@ -241,6 +247,8 @@ impl Stage {
         let left = self.target - self.shown;
         if self.manner.still || left <= 0.002 {
             self.shown = self.target;
+        } else if let Some(run) = self.hurry {
+            self.shown = (self.shown + run * ms / HURRY).min(self.target);
         } else {
             self.shown += (left * (1.0 - (-ms / 160.0).exp())).min(FASTEST * ms / 1000.0);
         }
@@ -307,6 +315,7 @@ impl Stage {
     pub fn arrive(&mut self) {
         self.creeping = false;
         self.target = 1.0;
+        self.hurry = Some(1.0 - self.shown);
     }
 
     /// Whether the light has reached the end of the shelf.
@@ -546,8 +555,8 @@ mod tests {
         assert!(stage.percent() < 96, "{}", stage.percent());
         assert!(!stage.full());
         stage.arrive();
-        run(&mut stage, 1500.0);
-        assert!(stage.full());
+        run(&mut stage, HURRY + 20.0);
+        assert!(stage.full(), "Save State is there: nothing left to wait for");
         assert_eq!(stage.percent(), 100);
     }
 

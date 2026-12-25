@@ -15,6 +15,8 @@ use windows_core::{BOOL, HSTRING, PWSTR};
 pub const QUIT: &str = "Local\\com.ldallacqua.shelf.quit";
 /// How long it has to close: a backup of a big save takes a while.
 const CLOSES_IN: Duration = Duration::from_secs(30);
+/// After this long, the wait is said.
+const PATIENCE: Duration = Duration::from_secs(2);
 const LOOK_EVERY: Duration = Duration::from_millis(100);
 
 struct Owned(HANDLE);
@@ -62,7 +64,8 @@ fn path_of(process: u32) -> Option<PathBuf> {
 
 /// Closes `program`, if it is open: false when it wouldn't. An app that knows how is asked, and
 /// ends its backup first; an older one is ended, as every installer until now has done.
-pub fn quit(program: &Path) -> bool {
+/// `slow` is called once, when it takes long enough to be wondered at.
+pub fn quit(program: &Path, slow: impl FnOnce()) -> bool {
     if running(program).is_empty() {
         return true;
     }
@@ -82,9 +85,15 @@ pub fn quit(program: &Path) -> bool {
         }
     }
     let began = Instant::now();
+    let mut slow = Some(slow);
     while !running(program).is_empty() {
         if began.elapsed() > CLOSES_IN {
             return false;
+        }
+        if began.elapsed() > PATIENCE
+            && let Some(slow) = slow.take()
+        {
+            slow();
         }
         std::thread::sleep(LOOK_EVERY);
     }
@@ -184,7 +193,7 @@ mod tests {
         // Another with its name, somewhere else, is not it.
         let other = Path::new("C:\\Elsewhere").join(own.file_name().unwrap());
         assert!(running(&other).is_empty());
-        assert!(quit(&other), "nothing to close");
+        assert!(quit(&other, || panic!("nothing to wait for")), "nothing to close");
     }
 
     #[test]

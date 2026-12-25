@@ -86,6 +86,10 @@ fn shots() -> Vec<Shot> {
         ),
         Shot {
             installed: Some("0.19.1"),
+            ..plain("update-closing", vec![(work(Doing::Updating, Step::Closing), 3000.0, 0.0)])
+        },
+        Shot {
+            installed: Some("0.19.1"),
             ..plain("update", vec![(work(Doing::Updating, Step::Files), 3000.0, 0.62)])
         },
         plain("done", vec![(ASK, 1500.0, 0.0), (work(Doing::Installing, Step::Opening), 300.0, 1.0)]),
@@ -221,7 +225,7 @@ fn main() -> Result<()> {
         target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         let pen = Pen::new(&factory, target.cast()?)?;
         let began = std::time::Instant::now();
-        let kit = Kit { letters: Letters::new()?, shelf: Some(Shelf::new(&pen)?) };
+        let kit = Kit { letters: Letters::new()?, shelf: Some(Shelf::new(&pen)?), border: false };
         println!("made in {:?}; own typefaces: {}", began.elapsed(), kit.letters.own());
         for (language, words) in [("en", &ENGLISH), ("pt", &PORTUGUESE)] {
             for shot in shots() {

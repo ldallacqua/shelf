@@ -16,6 +16,7 @@ use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::Controls::{MARGINS, WM_MOUSELEAVE};
 use windows::Win32::UI::HiDpi::*;
@@ -42,6 +43,10 @@ pub const PLACE: &str = "SAVESTATE_SETUP_AT";
 const WAKE: u32 = WM_APP + 1;
 /// The window's own loop doesn't run while Windows has one for a drag or the folder picker.
 const BUSY: usize = 1;
+/// Says what the window opened with, once assistive technology has had the time to meet it: a new
+/// window's first words are lost on it.
+const GREET: usize = 2;
+const GREET_IN: u32 = 600;
 /// The light's last spread, and the window's fade.
 const FINISH: f32 = 520.0;
 const FADE: f32 = 180.0;
@@ -57,6 +62,46 @@ pub enum Answer {
     Again,
     /// Close, with nothing done.
     Close,
+}
+
+/// How large the window is drawn: as Windows has this screen's scale and the person's text size, and
+/// no larger than its free area holds, with a little around it.
+fn fit(dpi: u32, text: f32, area: RECT) -> f32 {
+    let (w, h) = ((area.right - area.left) as f32, (area.bottom - area.top) as f32);
+    let most = (w / (WIDTH + 40.0)).min(h / (HEIGHT + 28.0));
+    (dpi as f32 / 96.0 * text).min(most).max(0.5)
+}
+
+fn size_at(scale: f32) -> (i32, i32) {
+    ((WIDTH * scale).round() as i32, (HEIGHT * scale).round() as i32)
+}
+
+/// Windows' own text size (Settings, Accessibility), from 1 to 2.25. It is not in a screen's scale.
+fn text_size() -> f32 {
+    let (mut percent, mut length) = (100u32, 4u32);
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Accessibility"),
+            w!("TextScaleFactor"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut percent).cast()),
+            Some(&mut length),
+        )
+    };
+    if read.is_ok() { percent.clamp(100, 225) as f32 / 100.0 } else { 1.0 }
+}
+
+unsafe fn area_of(monitor: HMONITOR) -> RECT {
+    let mut screen = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let _ = unsafe { GetMonitorInfoW(monitor, &mut screen) };
+    screen.rcWork
+}
+
+/// The scale for the screen the window is on.
+unsafe fn scale_there(window: HWND, dpi: u32) -> f32 {
+    unsafe { fit(dpi, text_size(), area_of(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST))) }
 }
 
 enum Command {
@@ -178,6 +223,8 @@ struct Screen {
     face: Face,
     stage: Stage,
     focus: Option<Id>,
+    /// Whether anything has been said yet.
+    greeted: bool,
     /// Whether the keyboard has been used, which is when the focus shows.
     keys: bool,
     touch: Touch,
@@ -185,6 +232,7 @@ struct Screen {
     factory: ID2D1Factory1,
     canvas: Option<(ID2D1HwndRenderTarget, Pen, Kit)>,
     system: Option<System>,
+    border: bool,
     scale: f32,
     last: Instant,
     dirty: bool,
@@ -297,8 +345,8 @@ unsafe fn create(
             None,
         )?;
         // It is born on its screen, which now gives its scale; then it takes its size there.
-        let scale = GetDpiForWindow(window) as f32 / 96.0;
-        let (w, h) = ((WIDTH * scale).round() as i32, (HEIGHT * scale).round() as i32);
+        let scale = scale_there(window, GetDpiForWindow(window));
+        let (w, h) = size_at(scale);
         let (x, y) = match of {
             Some(area) => (area.left + (area.right - area.left - w) / 2, area.top + (area.bottom - area.top - h) / 2),
             None => (at.x, at.y),
@@ -312,7 +360,7 @@ unsafe fn create(
         let dark = BOOL::from(true);
         let _ = DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, (&raw const dark).cast(), 4);
         let (border, round) = (0x0038_2b26u32, DWMWCP_ROUND);
-        let _ = DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, (&raw const border).cast(), 4);
+        let border = DwmSetWindowAttribute(window, DWMWA_BORDER_COLOR, (&raw const border).cast(), 4).is_err();
         let _ = DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const round).cast(), 4);
 
         let system = high_contrast().then(system_colors);
@@ -345,12 +393,14 @@ unsafe fn create(
             face: face.clone(),
             stage: Stage::new(manner, alone),
             focus: None,
+            greeted: false,
             keys: cues.as_bool(),
             touch: Touch::default(),
             letters: None,
             factory: D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?,
             canvas: None,
             system,
+            border,
             scale,
             last: Instant::now(),
             dirty: true,
@@ -366,6 +416,7 @@ unsafe fn create(
         };
         screen.letters = Some(Letters::new()?);
         screen.show(face);
+        screen.greeted = false;
         // The first picture is there before the window is, so it never opens blank.
         screen.paint()?;
         screen.last = Instant::now();
@@ -377,6 +428,7 @@ unsafe fn create(
         }
         let _ = SetForegroundWindow(window);
         let _ = SetFocus(Some(window));
+        SetTimer(Some(window), GREET, GREET_IN, None);
         Ok(window)
     }
 }
@@ -393,10 +445,7 @@ unsafe fn place() -> (POINT, Option<RECT>) {
     unsafe {
         let mut pointer = POINT::default();
         let _ = GetCursorPos(&mut pointer);
-        let mut screen = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-        let monitor = MonitorFromPoint(pointer, MONITOR_DEFAULTTONEAREST);
-        let _ = GetMonitorInfoW(monitor, &mut screen);
-        let area = screen.rcWork;
+        let area = area_of(MonitorFromPoint(pointer, MONITOR_DEFAULTTONEAREST));
         (POINT { x: area.left + 1, y: area.top + 1 }, Some(area))
     }
 }
@@ -556,6 +605,9 @@ impl Screen {
                 Command::Arrived => {
                     self.stage.arrive();
                     self.ending = Ending::Arriving;
+                    // Over Save State's own window at once, until it uncovers it: never behind it first.
+                    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+                    let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), 0, 0, 0, 0, flags) };
                 }
                 Command::Again => {
                     let doing = match self.face {
@@ -597,26 +649,16 @@ impl Screen {
         if another {
             self.focus = first_focus(&face);
         }
-        let spoken = |id| items.iter().find(|item| item.id == id).map(|item| item.name().to_owned());
-        let said = match &face {
-            Face::Ask { refused: Some(_) } => spoken(Id::Line).map(|line| (line, true)),
-            Face::Work { .. } => spoken(Id::Step).map(|step| {
-                let note = spoken(Id::Note).map(|note| format!(". {note}")).unwrap_or_default();
-                (step + &note, false)
-            }),
-            Face::Failed { .. } => {
-                let reason = spoken(Id::Reason).unwrap_or_default();
-                spoken(Id::Title).map(|title| (format!("{title}. {reason}"), true))
-            }
-            Face::Ask { .. } => None,
-        };
+        // The same state with a button's name changed, or the folder, is not said over again.
+        let news = face != self.face;
         self.face = face;
         self.tell_apart(items);
-        if let Some((words, at_once)) = said {
-            access::announce(&self.root, &words, at_once);
-        }
+        // The focus first: moving it would cut short what is said.
         if another {
             self.tell_focus();
+        }
+        if news {
+            self.speak();
         }
         unsafe {
             let close = if can_close(&self.face) { MF_ENABLED } else { MF_GRAYED };
@@ -626,6 +668,31 @@ impl Screen {
         self.dirty = true;
     }
 
+    /// Says what the state is, to who can't see it.
+    fn speak(&mut self) {
+        self.greeted = true;
+        let said = {
+            let seen = self.seen.lock().unwrap_or_else(|broken| broken.into_inner());
+            let spoken =
+                |id| seen.items.iter().find(|item| item.id == id).map(|item| item.name().to_owned());
+            match &self.face {
+                Face::Ask { refused: Some(_) } => spoken(Id::Line).map(|line| (line, true)),
+                Face::Work { .. } => spoken(Id::Step).map(|step| {
+                    let note = spoken(Id::Note).map(|note| format!(". {note}")).unwrap_or_default();
+                    (step + &note, false)
+                }),
+                Face::Failed { .. } => {
+                    let reason = spoken(Id::Reason).unwrap_or_default();
+                    spoken(Id::Title).map(|title| (format!("{title}. {reason}"), true))
+                }
+                Face::Ask { .. } => None,
+            }
+        };
+        if let Some((words, at_once)) = said {
+            access::announce(&self.root, &words, at_once);
+        }
+    }
+
     /// The same state with other facts: the folder, or whether the app is open.
     fn refresh(&mut self) {
         self.show(self.face.clone());
@@ -633,9 +700,15 @@ impl Screen {
 
     fn tell_apart(&mut self, items: Vec<Item>) {
         let mut seen = self.seen.lock().unwrap_or_else(|broken| broken.into_inner());
+        let others = !seen.items.iter().map(|item| item.id).eq(items.iter().map(|item| item.id));
         seen.items = items;
         seen.focus = self.focus;
         seen.scale = self.scale;
+        // Whoever listens may ask at once, which needs this.
+        drop(seen);
+        if others {
+            access::rebuilt(&self.root);
+        }
     }
 
     fn tell_focus(&mut self) {
@@ -691,10 +764,14 @@ impl Screen {
         self.stage.tick(ms.min(100.0));
         self.end(ms.min(100.0), after);
         if self.stage.percent() != self.percent {
-            self.percent = self.stage.percent();
+            let before = std::mem::replace(&mut self.percent, self.stage.percent());
             self.seen.lock().unwrap_or_else(|broken| broken.into_inner()).percent = self.percent;
             if matches!(self.face, Face::Work { .. }) {
                 self.taskbar();
+                // Ten times in all: each one may be read out.
+                if before / 10 != self.percent / 10 {
+                    access::progressed(&self.root, before, self.percent);
+                }
             }
         }
         self.dirty = false;
@@ -725,9 +802,6 @@ impl Screen {
             }
             Ending::Arriving if self.stage.full() => {
                 self.stage.finish();
-                // Over Save State's own window, until it uncovers it.
-                let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-                let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), 0, 0, 0, 0, flags) };
                 Ending::Spreading(0.0)
             }
             Ending::Spreading(t) if t >= FINISH || self.stage.manner.still => Ending::Fading(0.0),
@@ -806,7 +880,7 @@ impl Screen {
                 Some(letters) => letters,
                 None => Letters::new()?,
             };
-            Ok((target, pen, Kit { letters, shelf }))
+            Ok((target, pen, Kit { letters, shelf, border: self.border }))
         }
     }
 
@@ -859,8 +933,13 @@ impl Screen {
             }
             (Id::Get, _) => return Some(After::Visit),
             (Id::Pause, _) => {
-                self.stage.manner.paused = !self.stage.manner.paused;
+                let words = self.setup.words;
+                let paused = !self.stage.manner.paused;
+                self.stage.manner.paused = paused;
                 self.refresh();
+                let (from, to) =
+                    if paused { (words.pause, words.resume) } else { (words.resume, words.pause) };
+                access::renamed(&self.root, Id::Pause, from, to);
             }
             (Id::Minimize, _) => return Some(After::Minimize),
             (Id::Close | Id::Leave, _) => self.close(),
@@ -883,10 +962,13 @@ impl Screen {
     fn chose(&mut self, chosen: PathBuf) {
         self.setup.folder = inside(&chosen);
         let refused = check(&self.setup.folder, &chosen, self.setup.needs).err();
-        // The same refusal again is still news to who chose again.
         self.focus = Some(if refused.is_some() { Id::Link } else { Id::Main });
+        // The same refusal again is still news to who chose again.
+        let again = self.face == Face::Ask { refused: refused.clone() };
         self.show(Face::Ask { refused });
-        self.tell_focus();
+        if again {
+            self.speak();
+        }
     }
 
     fn close(&mut self) {
@@ -936,8 +1018,14 @@ impl Screen {
         None
     }
 
-    /// Windows' settings changed: its colors, or whether things move.
-    fn settle(&mut self) {
+    /// Windows' settings changed: its colors, whether things move, or how large they are. Answers with
+    /// the window's new size, if it has one.
+    fn settle(&mut self) -> Option<(i32, i32)> {
+        let scale = unsafe { scale_there(self.window, GetDpiForWindow(self.window)) };
+        let resized = scale != self.scale;
+        if resized {
+            self.rescale(scale);
+        }
         let system = high_contrast().then(system_colors);
         let manner = Manner {
             still: !animated(),
@@ -952,6 +1040,13 @@ impl Screen {
             self.stage.manner = manner;
             self.refresh();
         }
+        resized.then(|| size_at(scale))
+    }
+
+    fn rescale(&mut self, scale: f32) {
+        self.scale = scale;
+        self.unmake();
+        self.refresh();
     }
 }
 
@@ -985,6 +1080,15 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
             let _ = unsafe { KillTimer(Some(window), BUSY) };
             DONE
         }
+        WM_TIMER if w.0 == GREET => {
+            let _ = unsafe { KillTimer(Some(window), GREET) };
+            with(|screen| {
+                if !screen.greeted {
+                    screen.speak();
+                }
+            });
+            DONE
+        }
         WM_TIMER => {
             beat();
             DONE
@@ -997,26 +1101,41 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
         }
         WM_DPICHANGED => {
             let to = unsafe { *(l.0 as *const RECT) };
-            with(|screen| {
-                screen.scale = (w.0 & 0xffff) as f32 / 96.0;
-                screen.unmake();
-                screen.refresh();
-            });
-            let (width, height) = (to.right - to.left, to.bottom - to.top);
+            let scale = unsafe { scale_there(window, (w.0 & 0xffff) as u32) };
+            with(|screen| screen.rescale(scale));
+            let (width, height) = size_at(scale);
             let flags = SWP_NOZORDER | SWP_NOACTIVATE;
             let _ = unsafe { SetWindowPos(window, None, to.left, to.top, width, height, flags) };
             DONE
         }
         WM_GETDPISCALEDSIZE => {
             // Its size is the picture's, with nothing around it for Windows to add.
-            let scale = w.0 as f32 / 96.0;
-            let size = SIZE { cx: (WIDTH * scale).round() as i32, cy: (HEIGHT * scale).round() as i32 };
-            unsafe { *(l.0 as *mut SIZE) = size };
+            let (cx, cy) = size_at(unsafe { scale_there(window, w.0 as u32) });
+            unsafe { *(l.0 as *mut SIZE) = SIZE { cx, cy } };
             LRESULT(1)
         }
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED => {
-            with(Screen::settle);
+            if let Some((width, height)) = with(Screen::settle).flatten() {
+                // From its middle, and whole on the screen.
+                unsafe {
+                    let mut now = RECT::default();
+                    let _ = GetWindowRect(window, &mut now);
+                    let area = area_of(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST));
+                    let x = (now.left + now.right - width) / 2;
+                    let y = (now.top + now.bottom - height) / 2;
+                    let x = x.min(area.right - width).max(area.left);
+                    let y = y.min(area.bottom - height).max(area.top);
+                    let flags = SWP_NOZORDER | SWP_NOACTIVATE;
+                    let _ = SetWindowPos(window, None, x, y, width, height, flags);
+                }
+            }
             otherwise()
+        }
+        // The window opening, or coming back to it: Narrator is told which element has the focus, and
+        // not only which window.
+        WM_SETFOCUS => {
+            with(Screen::tell_focus);
+            DONE
         }
         WM_ACTIVATE => {
             with(|screen| {
@@ -1140,3 +1259,22 @@ pub fn position(window: &Window) -> String {
 /// How long a new installer may take to show its window, before this one goes anyway.
 pub const TAKES_OVER_IN: Duration = Duration::from_secs(15);
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_grows_with_windows_text_and_never_past_the_screen() {
+        let area = |right, bottom| RECT { left: 0, top: 0, right, bottom };
+        assert_eq!(fit(96, 1.0, area(1920, 1032)), 1.0);
+        assert_eq!(fit(144, 1.0, area(2560, 1392)), 1.5);
+        assert_eq!(fit(96, 1.5, area(1920, 1032)), 1.5);
+        for (dpi, text, right, bottom) in
+            [(144, 1.0, 1366, 696), (192, 1.0, 1920, 984), (96, 2.25, 1280, 680), (240, 2.25, 3840, 2040)]
+        {
+            let (w, h) = size_at(fit(dpi, text, area(right, bottom)));
+            assert!(w < right && h < bottom, "{w}x{h} in {right}x{bottom}");
+        }
+    }
+}

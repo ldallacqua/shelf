@@ -104,6 +104,8 @@ impl Item {
 pub enum Step {
     DownloadingWebview,
     InstallingWebview,
+    /// The app is open, and is taking its time to close: a backup of a big save, most likely.
+    Closing,
     Files,
     Opening,
 }
@@ -273,9 +275,9 @@ pub fn items(setup: &Setup, face: &Face, manner: Manner, measure: &dyn Measure) 
                 (Step::DownloadingWebview, _) => words.downloading_webview,
                 (Step::InstallingWebview, _) => words.installing_webview,
                 (Step::Opening, _) => words.opening,
-                (Step::Files, Doing::Installing) => words.installing,
-                (Step::Files, Doing::Updating) => words.updating,
-                (Step::Files, Doing::Reinstalling) => words.reinstalling,
+                (Step::Files | Step::Closing, Doing::Installing) => words.installing,
+                (Step::Files | Step::Closing, Doing::Updating) => words.updating,
+                (Step::Files | Step::Closing, Doing::Reinstalling) => words.reinstalling,
             };
             let mut item = line(Id::Step, Look::Step, 290.0, 16.0, text.to_uppercase());
             item.spoken = Some(text.into());
@@ -285,6 +287,7 @@ pub fn items(setup: &Setup, face: &Face, manner: Manner, measure: &dyn Measure) 
                 Step::DownloadingWebview | Step::InstallingWebview => {
                     out.push(body(Id::Note, Look::Muted, y, words.webview_note.into()));
                 }
+                Step::Closing => out.push(body(Id::Note, Look::Muted, y, words.closing.into())),
                 Step::Files if *doing == Doing::Updating && !installed.is_empty() => {
                     out.push(body(Id::Note, Look::Muted, y, versions(words.versions)));
                 }
@@ -400,7 +403,7 @@ mod tests {
     #[test]
     fn the_button_says_what_it_will_do() {
         for (installed, button, link) in [
-            (None, "Install", Some("Change location")),
+            (None, "Install", Some("Change folder")),
             (Some("0.19.1"), "Update", None),
             (Some("0.20.0"), "Open Save State", Some("Reinstall")),
             (Some("0.21.0"), "Open Save State", None),
@@ -425,9 +428,9 @@ mod tests {
             let all = items(&setup(Some(installed), true), &ASK, Manner::default(), &Even);
             text(&all, Id::Line).unwrap().to_owned()
         };
-        assert!(line("0.19.1").ends_with("will close to update."));
-        assert!(line("0.20.0").ends_with("will close to reinstall."));
-        assert!(!line("0.21.0").contains("open,"));
+        assert!(line("0.19.1").ends_with("Updating will close it."));
+        assert!(line("0.20.0").ends_with("Reinstalling will close it."));
+        assert!(!line("0.21.0").contains("open."));
     }
 
     #[test]

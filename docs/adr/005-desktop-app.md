@@ -246,6 +246,8 @@ next step to press through, which the owner had turned down on 25 Oct 2026.
   though the site's own components could then be used: WebView2 may be missing, and installing it is one of the
   steps the window shows. The plugin is built by `beforeBundleCommand`, for the 32 bits NSIS runs in, and
   carries what it needs of Microsoft's C++ library. Where its window can't be made, NSIS's own small one shows instead.
+- **As large as Windows has its text:** the whole picture grows with the screen's scale and with Windows' text
+  size, up to what the screen holds, and follows either while it is open.
 - **By keyboard and by ear:** every word and button is in Windows' UI Automation, which Narrator reads, and
   progress is announced. With Windows' animations off nothing moves but the light; with high contrast on, the
   window is Windows' colors alone. A button pauses the ambient motion.

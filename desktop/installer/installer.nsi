@@ -688,6 +688,11 @@ Function ShelfOpen
       StrCpy $0 $ShelfProgram
       StrCpy $1 "--installed"
       Call ShelfLaunch
+      ; Left unsaid, leaving from here counts as an error (2) to who started the installer.
+      SetErrorLevel 0
+    ${Else}
+      ; Called off by the person, as NSIS has it.
+      SetErrorLevel 1
     ${EndIf}
     Quit
   ${EndIf}

@@ -216,7 +216,19 @@ calls! {
 
     Quit => |call, _extra| {
         let program = PathBuf::from(call.take());
-        call.give(if app::quit(&program) { "ok" } else { "open" });
+        let run = current();
+        let window = run.as_ref().map(|run| &run.window);
+        let mut waited = false;
+        let closed = app::quit(&program, || {
+            waited = true;
+            if let Some(window) = window {
+                window.step(Part::Closing, 0.0);
+            }
+        });
+        if let Some(window) = window.filter(|_| waited && closed) {
+            window.step(Part::Files, 0.0);
+        }
+        call.give(if closed { "ok" } else { "open" });
     }
 
     Failed => |call, _extra| {
