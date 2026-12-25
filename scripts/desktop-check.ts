@@ -365,6 +365,34 @@ const cloud = createServer((request, response) => {
   })
 })
 await new Promise<void>((listening) => cloud.listen(0, '127.0.0.1', listening))
+/** Where Windows has an app's window and the page in it, in physical pixels: the page can't tell. */
+const windowOf = (pid?: number) => {
+  const script = `
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public class Main {
+  [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct Point { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref Point point);
+}
+'@
+[void][Main]::SetProcessDpiAwarenessContext([IntPtr](-4))
+$window = (Get-Process -Id ${pid}).MainWindowHandle
+$rect = New-Object Main+Rect; $page = New-Object Main+Point
+[void][Main]::GetWindowRect($window, [ref]$rect); [void][Main]::ClientToScreen($window, [ref]$page)
+@{ left = $rect.Left; top = $rect.Top; pageLeft = $page.X; pageTop = $page.Y } | ConvertTo-Json -Compress`
+  const encoded = Buffer.from(script, 'utf16le').toString('base64')
+  const { stdout } = spawnSync('powershell.exe', ['-NoProfile', '-EncodedCommand', encoded], {
+    encoding: 'utf8',
+  })
+  try {
+    return JSON.parse(stdout.trim()) as Record<'left' | 'top' | 'pageLeft' | 'pageTop', number>
+  } catch {
+    return undefined
+  }
+}
 /** The archives in the stand-in's OneDrive. */
 const inOneDrive = () => [...cloudFiles.keys()].filter((name) => name.endsWith('.zip')).length
 const app = spawn(resolve('desktop/target/debug/shelf-desktop.exe'), [], {
@@ -1262,6 +1290,7 @@ try {
   await before.getByRole('button', { name: 'Ready to play' }).click()
   await before.getByRole('radio', { name: 'Wall', exact: true }).click()
   await before.waitForURL(/view=wall/)
+  const placed = windowOf(app.pid)
   const ended = new Promise<number | null>((resolve) => app.once('exit', resolve))
   writeFileSync(quitFile, '')
   const code = await Promise.race([
@@ -1279,6 +1308,12 @@ try {
       return true
     }
   })
+  // As left maximized, its window against the screen's left edge before that: opened so, it stood
+  // too low and its header was cut (`desktop/src/maximized.rs`).
+  const x = placed ? placed.left - placed.pageLeft : 0
+  const edge = { x, y: 200, prev_x: x, prev_y: 200, width: 1600, height: 1000 }
+  const asLeft = { ...edge, maximized: true, visible: true, decorated: true, fullscreen: false }
+  writeFileSync(join(profile, 'window-state.json'), JSON.stringify({ main: asLeft }))
   reopened = spawn(resolve('desktop/target/debug/shelf-desktop.exe'), [], {
     env: {
       ...process.env,
@@ -1301,6 +1336,12 @@ try {
       .find((each) => each.url().startsWith(BASE_URL))
   await until('Save State in its window', 60, async () => pageAnew() !== undefined)
   const library = pageAnew()!
+  await library.waitForFunction(() => document.documentElement.hasAttribute('data-maximized'))
+  await new Promise((done) => setTimeout(done, 1_000))
+  const stands = windowOf(reopened.pid)
+  if (stands && stands.top <= stands.pageTop && stands.left <= stands.pageLeft)
+    pass('opens maximized, as it was left, with nothing of its top cut')
+  else fail(`opened maximized with its window and page at ${JSON.stringify(stands)}`)
   // The bare address, as the header's link opens it.
   await library.goto(`${BASE_URL}/en/u/sample`)
   await library.getByRole('button', { name: 'Ready to play' }).waitFor({ timeout: 15_000 })

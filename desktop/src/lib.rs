@@ -10,6 +10,7 @@ mod ids;
 mod language;
 mod launch;
 mod launchers;
+mod maximized;
 mod navigation;
 mod pads;
 mod processes;
@@ -344,6 +345,7 @@ fn open_main(app: &AppHandle, shelf: Url) -> tauri::Result<()> {
         window = window.data_directory(dir);
     }
     let main = window.build()?;
+    maximized::keep_in_place(&main);
     // A Shelf slow to finish its page is shown anyway, rather than leave the splash up.
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(SHOW_AT_MOST).await;
@@ -357,11 +359,8 @@ fn reveal(main: &WebviewWindow) {
     if main.is_visible().unwrap_or(false) {
         return;
     }
-    // Restored only now: restoring a maximized window would show it before its page. Not in a
-    // development build with a profile of its own, which keeps no window state (`run`).
-    if data_dir().is_none() {
-        let _ = main.restore_state(kept_state());
-    }
+    // Restored only now: restoring a maximized window would show it before its page.
+    let _ = main.restore_state(kept_state());
     let _ = main.show();
     let _ = main.set_focus();
     if let Some(splash) = main.app_handle().get_webview_window("splash") {
@@ -380,20 +379,18 @@ pub fn run() {
             show_shelf(app);
         }
     }));
-    // Where the window was is the installed app's to keep: a development build with a profile
-    // of its own (`pnpm desktop:check`) neither reads it nor writes over it.
-    let builder = if data_dir().is_none() {
-        builder.plugin(
-            tauri_plugin_window_state::Builder::default()
-                .with_state_flags(kept_state())
-                .with_denylist(&["splash", source_window::LABEL])
-                .skip_initial_state("main")
-                .build(),
-        )
-    } else {
-        builder
-    };
+    let mut window_state = tauri_plugin_window_state::Builder::default()
+        .with_state_flags(kept_state())
+        .with_denylist(&["splash", source_window::LABEL])
+        .skip_initial_state("main");
+    // Where the window was is the installed app's to keep: a development build with a profile of
+    // its own (`pnpm desktop:check`) keeps its window's there, and never touches the other.
+    if let Some(dir) = data_dir() {
+        window_state =
+            window_state.with_filename(dir.join("window-state.json").to_string_lossy());
+    }
     builder
+        .plugin(window_state.build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         // Not its script for links, which would take every link to a new tab before the window's
         // own rules heard of it (`on_new_window`), and ask for a permission no page here has.
