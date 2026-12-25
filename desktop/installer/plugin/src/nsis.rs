@@ -79,9 +79,6 @@ impl Call {
             let bytes = size_of::<Text>() + self.size * 2;
             let Ok(new) = GlobalAlloc(GPTR, bytes) else { return };
             let new = new.0.cast::<Text>();
-            if new.is_null() {
-                return;
-            }
             let start = (&raw mut (*new).text).cast::<u16>();
             // What is over its length is lost, and the last place stays the 0 it was made with.
             for (at, letter) in text.encode_utf16().take(self.size.saturating_sub(1)).enumerate() {
@@ -292,11 +289,12 @@ mod tests {
     use super::*;
 
     /// NSIS's stack, as it is when a plugin is called.
-    struct Stack(*mut Text);
+    #[derive(Default)]
+    struct Stack(std::sync::atomic::AtomicPtr<Text>);
     impl Stack {
         const SIZE: i32 = 1024;
         fn call(&mut self) -> Call {
-            Call { size: Self::SIZE as usize, top: &mut self.0 }
+            Call { size: Self::SIZE as usize, top: self.0.as_ptr() }
         }
         /// Calls with arguments, as they are written in the script.
         fn run(
@@ -308,13 +306,13 @@ mod tests {
                 self.call().give(argument);
             }
             let none = std::ptr::null_mut();
-            unsafe { function(HWND::default(), Self::SIZE, none, &mut self.0, std::ptr::null()) };
+            unsafe { function(HWND::default(), Self::SIZE, none, self.0.as_ptr(), std::ptr::null()) };
         }
     }
 
     #[test]
     fn texts_go_through_the_stack_whole() {
-        let mut stack = Stack(std::ptr::null_mut());
+        let mut stack = Stack::default();
         let call = stack.call();
         assert_eq!(call.take(), "", "an empty stack is an empty text");
         call.give("C:\\Jogos do João\\Save State");
@@ -327,7 +325,7 @@ mod tests {
 
     #[test]
     fn with_no_window_nothing_is_asked_and_nothing_waits() {
-        let mut stack = Stack(std::ptr::null_mut());
+        let mut stack = Stack::default();
         stack.run(Ask, &[]);
         assert_eq!(stack.call().take(), "install");
         assert_eq!(stack.call().take(), "");
@@ -336,7 +334,7 @@ mod tests {
         stack.run(Launched, &["C:\\nowhere\\Save State.exe"]);
         stack.run(Quit, &["C:\\nowhere\\Save State.exe"]);
         assert_eq!(stack.call().take(), "ok");
-        assert!(stack.0.is_null(), "every argument was taken");
+        assert!(stack.0.get_mut().is_null(), "every argument was taken");
     }
 
     #[test]
