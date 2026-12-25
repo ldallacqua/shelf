@@ -26,6 +26,9 @@ name changes in a pull request of its own). Two branches, in this order, and the
   Its installer, folder and executable still say Shelf; the next release renames them (`desktop/save-state-name`,
   [ADR 011](adr/011-save-state.md#the-desktop-apps-productname-waited)): the installer takes the former install's
   place and keeps the sign-in. Publishing it is the owner's call.
+- **0.19.1 mends the maximized window** (branch `fix/maximized-top-cut`, 25 Dec 2026): an app left
+  maximized, its window against the screen's left edge before that, opened with its header cut under a black band
+  (`desktop/src/maximized.rs`, and a step of `pnpm desktop:check`). Not published until the owner says so.
 - **Later:** the old address redirects to the domain (step 10), once the installed apps have updated; until
   then an app from before step 8 would be sent to the browser.
 
