@@ -223,7 +223,7 @@ struct Screen {
     face: Face,
     stage: Stage,
     focus: Option<Id>,
-    /// Whether anything has been said yet.
+    /// Whether the window has said its first words (`GREET`).
     greeted: bool,
     /// Whether the keyboard has been used, which is when the focus shows.
     keys: bool,
@@ -416,7 +416,6 @@ unsafe fn create(
         };
         screen.letters = Some(Letters::new()?);
         screen.show(face);
-        screen.greeted = false;
         // The first picture is there before the window is, so it never opens blank.
         screen.paint()?;
         screen.last = Instant::now();
@@ -649,15 +648,19 @@ impl Screen {
         if another {
             self.focus = first_focus(&face);
         }
+        // Chosen before this too, as after the folder picker: whoever listens has to know of it.
+        let told = self.seen.lock().unwrap_or_else(|broken| broken.into_inner()).focus;
+        let moved = another || told != self.focus;
         // The same state with a button's name changed, or the folder, is not said over again.
         let news = face != self.face;
         self.face = face;
         self.tell_apart(items);
         // The focus first: moving it would cut short what is said.
-        if another {
+        if moved {
             self.tell_focus();
         }
-        if news {
+        // Until the window has said its first words, what it says would be lost: they will be of now.
+        if news && self.greeted {
             self.speak();
         }
         unsafe {
@@ -669,8 +672,7 @@ impl Screen {
     }
 
     /// Says what the state is, to who can't see it.
-    fn speak(&mut self) {
-        self.greeted = true;
+    fn speak(&self) {
         let said = {
             let seen = self.seen.lock().unwrap_or_else(|broken| broken.into_inner());
             let spoken =
@@ -1022,7 +1024,8 @@ impl Screen {
     /// the window's new size, if it has one.
     fn settle(&mut self) -> Option<(i32, i32)> {
         let scale = unsafe { scale_there(self.window, GetDpiForWindow(self.window)) };
-        let resized = scale != self.scale;
+        // Out of sight it keeps the size it comes back with, and changes then.
+        let resized = scale != self.scale && !unsafe { IsIconic(self.window) }.as_bool();
         if resized {
             self.rescale(scale);
         }
@@ -1047,6 +1050,24 @@ impl Screen {
         self.scale = scale;
         self.unmake();
         self.refresh();
+    }
+}
+
+/// Takes Windows' settings as they are now, and the size they give the window.
+fn settle(window: HWND) {
+    if let Some((width, height)) = with(Screen::settle).flatten() {
+        // From its middle, and whole on the screen.
+        unsafe {
+            let mut now = RECT::default();
+            let _ = GetWindowRect(window, &mut now);
+            let area = area_of(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST));
+            let x = (now.left + now.right - width) / 2;
+            let y = (now.top + now.bottom - height) / 2;
+            let x = x.min(area.right - width).max(area.left);
+            let y = y.min(area.bottom - height).max(area.top);
+            let flags = SWP_NOZORDER | SWP_NOACTIVATE;
+            let _ = SetWindowPos(window, None, x, y, width, height, flags);
+        }
     }
 }
 
@@ -1083,9 +1104,8 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
         WM_TIMER if w.0 == GREET => {
             let _ = unsafe { KillTimer(Some(window), GREET) };
             with(|screen| {
-                if !screen.greeted {
-                    screen.speak();
-                }
+                screen.greeted = true;
+                screen.speak();
             });
             DONE
         }
@@ -1115,20 +1135,11 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
             LRESULT(1)
         }
         WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED => {
-            if let Some((width, height)) = with(Screen::settle).flatten() {
-                // From its middle, and whole on the screen.
-                unsafe {
-                    let mut now = RECT::default();
-                    let _ = GetWindowRect(window, &mut now);
-                    let area = area_of(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST));
-                    let x = (now.left + now.right - width) / 2;
-                    let y = (now.top + now.bottom - height) / 2;
-                    let x = x.min(area.right - width).max(area.left);
-                    let y = y.min(area.bottom - height).max(area.top);
-                    let flags = SWP_NOZORDER | SWP_NOACTIVATE;
-                    let _ = SetWindowPos(window, None, x, y, width, height, flags);
-                }
-            }
+            settle(window);
+            otherwise()
+        }
+        WM_SIZE if w.0 as u32 == SIZE_RESTORED => {
+            settle(window);
             otherwise()
         }
         // The window opening, or coming back to it: Narrator is told which element has the focus, and
