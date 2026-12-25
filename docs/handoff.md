@@ -24,8 +24,8 @@ name changes in a pull request of its own). Two branches, in this order, and the
   `savestate.gg` (session G, steps 4 and 8): the app opens the domain,
   says Save State in its own words, and has the new mark. It asks for a sign-in once more, since the address is new.
   The installer, its folder and the executable still say Shelf (ADR 011, "The desktop app's `productName` waits").
-- **0.19.1 mends the maximized window** (branch `fix/maximized-top-cut`, 25 Dec 2026): maximized from against its
-  screen's left edge, the window kept its height on the screen and the header was cut under a black band
+- **0.19.1 mends the maximized window** (branch `fix/maximized-top-cut`, 25 Dec 2026): an app left
+  maximized, its window against the screen's left edge before that, opened with its header cut under a black band
   (`desktop/src/maximized.rs`, and a step of `pnpm desktop:check`). Not published until the owner says so.
 - **Later:** the old address redirects to the domain (step 10), once the installed apps have updated; until
   then an app from before step 8 would be sent to the browser.

@@ -1,11 +1,12 @@
 //! Keeps the main window where a maximized window belongs.
 //!
-//! The window has no Windows bar, so the window library answers for what of it is drawn, and when
-//! maximized answers the whole work area. When the window was against its screen's left edge
-//! before, Windows maximizes it without moving it to the top: it keeps the `y` it had. Its page
-//! is laid out from the top of the screen all the same, and what lies above the window is not
-//! drawn, so the header is cut under a black band. Seen on Windows 11 with tao 0.37.2, from the
-//! maximize button and from a window opened maximized as it was left.
+//! The app opens maximized when it was left so (`reveal`, in `lib.rs`). When the window's place
+//! from before it was maximized was against its screen's left edge, Windows then leaves it as far
+//! down as that place was, maximized all the same. The window has no Windows bar, and the window
+//! library lays its page out from the top of the screen whatever the window's place, so what lies
+//! above the window is not drawn: the header was cut under a black band. It stayed so each time the
+//! window was maximized again. Seen on Windows 11 with tao 0.37.2; maximizing a window that opened
+//! at its normal size was always right.
 //!
 //! So each time the window changes size or place, it is looked at, and put back when it is off.
 
