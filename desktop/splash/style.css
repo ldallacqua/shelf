@@ -55,7 +55,7 @@ body {
 
 body {
   margin: 0;
-  overflow: hidden;
+  overflow: hidden auto;
   background: var(--wall);
   color: var(--text);
   font:
@@ -66,28 +66,46 @@ body {
   user-select: none;
 }
 
-/* The window is always 320 by 360, and each part has its place in it, the installer's too. */
+/* The window is 320 by 360. Windows' own text size makes everything in it bigger and the window no
+   larger, so nothing has a fixed place: with less room the art goes, and then the page scrolls. */
 main {
-  position: relative;
-  width: 320px;
-  height: 360px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100%;
+  padding: 72px 16px 16px;
   text-align: center;
 }
 
+main:focus {
+  outline: none;
+}
+
 .art img {
-  position: absolute;
-  top: 72px;
-  left: 40px;
   display: block;
 }
 
 .working,
 .unreachable {
-  position: absolute;
-  top: 216px;
-  left: 24px;
-  width: 272px;
+  width: 100%;
+  max-width: 272px;
+  margin-top: 24px;
+}
+
+@media (max-height: 340px) {
+  .art {
+    display: none;
+  }
+
+  main {
+    justify-content: center;
+    padding-top: 16px;
+  }
+
+  .working,
+  .unreachable {
+    margin-top: 0;
+  }
 }
 
 /* What it is doing, as the site's read-outs are written: small capitals, spaced. */
@@ -161,21 +179,20 @@ main {
   line-height: 22px;
 }
 
+/* Two lines of room, so the buttons keep their place whether the reason takes one or two. */
 .unreachable p {
+  min-height: 42px;
   margin: 0;
   text-wrap: balance;
   color: var(--text-muted);
 }
 
-/* The same place whether the reason takes one line or two. */
 .actions {
-  position: absolute;
-  top: 84px;
-  right: 0;
-  left: 0;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+  margin-top: 16px;
 }
 
 button {
