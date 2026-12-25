@@ -195,9 +195,16 @@ const allReadSchema = z.object({ read: z.number(), failed: z.number(), stopped: 
 /** How a Read all ended. */
 export type AllRead = z.infer<typeof allReadSchema>
 
-const arrivedSchema = z.object({ done: z.number(), total: z.number().nullable() })
+const arrivedSchema = z.object({
+  done: z.number(),
+  total: z.number().nullable(),
+  window: z.boolean(),
+})
 
-/** How much of a source has arrived, in bytes, and how much there is when its address says. */
+/**
+ * How much of a source has arrived, in bytes, and how much there is when its address says; or that a
+ * window has it, which may be asking the person something.
+ */
 export type Arrived = z.infer<typeof arrivedSchema>
 
 export const sources = {

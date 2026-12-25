@@ -811,10 +811,23 @@ pub fn reading_all_sources(reader: State<'_, SourceWindow>) -> Option<ReadingAll
     *reader.reading_all.lock().unwrap()
 }
 
-/// How much has arrived of the source being read, for a page to say that a slow one is on its way.
+/// The source being read: how much of it has arrived, or that a window has it.
+#[derive(Serialize)]
+pub struct ReadingSource {
+    #[serde(flatten)]
+    arrived: Arrived,
+    window: bool,
+}
+
+/// How a reading goes, for a page to say that a slow one is on its way, or where it waits for an answer.
 #[tauri::command]
-pub fn reading_source(waited: State<'_, Waited>) -> Option<Arrived> {
-    waited.arrived()
+pub fn reading_source(app: AppHandle, waited: State<'_, Waited>) -> Option<ReadingSource> {
+    let window = app.get_webview_window(source_window::LABEL).is_some();
+    let arrived = waited.arrived();
+    (window || arrived.is_some()).then(|| ReadingSource {
+        arrived: arrived.unwrap_or_default(),
+        window,
+    })
 }
 
 /// Stops the reading the person is waiting for, and a Read all with it. Its window closes too.

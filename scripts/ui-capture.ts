@@ -500,7 +500,7 @@ const screens: Screen[] = [
       download_sources: [MADE_UP_SOURCE, { ...MADE_UP_SOURCE, id: 'two', name: 'Another one' }],
       downloads_now: [],
       reading_all_sources: null,
-      reading_source: { done: 470_710, total: 3_779_412 },
+      reading_source: { done: 470_710, total: 3_779_412, window: false },
       stop_reading_source: null,
     },
     scenes: sourceScenes,

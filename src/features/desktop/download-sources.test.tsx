@@ -48,7 +48,7 @@ let picked: Source | null
 let going: { done: number; total: number } | null
 let tooOld: boolean
 let ended: { read: number; failed: number; stopped: boolean }
-let arrived: { done: number; total: number | null } | null
+let arrived: { done: number; total: number | null; window: boolean } | null
 /** Holds what is being read until the test lets it go, with what it found or why not. */
 let held: ReturnType<typeof later<Source>> | undefined
 const WINDOW = 'Save State is reading a source. If this asks you something, answer here.'
@@ -98,7 +98,10 @@ describe('download sources', () => {
     renderWithIntl(<DownloadSources />)
     expect(await screen.findByText('No sources yet.')).toBeInTheDocument()
     expect(field()).toHaveAccessibleDescription(/can’t check where its links lead/)
-    expect(screen.getByRole('button', { name: 'Add source' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add source' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
   })
 
   it('adds what was pasted, says nothing was downloaded, and clears the field', async () => {
@@ -193,7 +196,8 @@ describe('download sources', () => {
   it.each([
     [{ read: 3, failed: 2, stopped: false }, 'Read 3. 2 failed: their cards say why.'],
     [{ read: 1, failed: 1, stopped: false }, 'Read 1. 1 failed: its card says why.'],
-    [{ read: 2, failed: 0, stopped: true }, 'Read 2. You stopped there, so the rest stay'],
+    [{ read: 0, failed: 0, stopped: true }, 'None read. You stopped, so the rest stay'],
+    [{ read: 2, failed: 0, stopped: true }, 'Read 2. You stopped, so the rest stay'],
   ])('says how it ended: %o', async (how, words) => {
     kept = [SOURCE]
     ended = how
@@ -210,7 +214,9 @@ describe('download sources', () => {
     const button = await screen.findByRole('button', { name: 'Reading 3 of 12…' })
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: 'Read again' })).toBeDisabled()
+    going = null
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByText(/^Stopped\. The rest stay/)).toBeInTheDocument()
     expect(app).toHaveBeenCalledWith('stop_reading_source', {})
   })
 
@@ -236,13 +242,14 @@ describe('download sources', () => {
     it('says after a while that it goes on, and how much is here', async () => {
       await startAdding()
       expect(screen.queryByText(/Still reading/)).not.toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('Reading…')
       await pass(5100)
       expect(screen.getByRole('status')).toHaveTextContent('Still reading. Some addresses')
 
-      arrived = { done: 470_710, total: null }
+      arrived = { done: 470_710, total: null, window: false }
       await pass(1100)
       expect(screen.getByText(/still sending its list: 460 kB so far/)).toBeInTheDocument()
-      arrived = { done: 1_048_576, total: 3_779_412 }
+      arrived = { done: 1_048_576, total: 3_779_412, window: false }
       await pass(1100)
       expect(screen.getByText(/list: 1 MB of 3\.6 MB so far/)).toBeInTheDocument()
       // Read out once, and not at each number.
@@ -274,13 +281,62 @@ describe('download sources', () => {
       await pass(6000)
       expect(screen.getByRole('status')).toHaveTextContent('Still reading. Some addresses')
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
-      expect(await screen.findByText(/The app may still finish/)).toBeInTheDocument()
+      expect(await screen.findByText(/may still finish by itself/)).toBeInTheDocument()
 
       kept = [SOURCE]
       held?.resolve(SOURCE)
       expect(await screen.findByRole('heading', { name: SOURCE.name })).toBeInTheDocument()
       expect(screen.getByRole('status')).toHaveTextContent(/^Added Made-up source/)
       expect(field()).toHaveValue('')
+    })
+
+    it('says why, when an app that can’t stop fails after all', async () => {
+      tooOld = true
+      const user = await startAdding()
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      await screen.findByText(/may still finish by itself/)
+      held?.reject('refused')
+      expect(await screen.findByRole('alert')).toHaveTextContent(/answered without the file/)
+      expect(screen.queryByText(/may still finish/)).not.toBeInTheDocument()
+    })
+
+    it('ends the wait for an address asked for twice, when the first one arrives', async () => {
+      tooOld = true
+      const user = await startAdding()
+      const first = held
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      await pass(600)
+      held = later()
+      await user.click(screen.getByRole('button', { name: 'Add source' }))
+      kept = [SOURCE]
+      first?.resolve(SOURCE)
+      expect(await screen.findByRole('heading', { name: SOURCE.name })).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(/^Added Made-up source/)
+      expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
+
+      held.reject('duplicate')
+      await pass(100)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(field()).toBeValid()
+    })
+
+    it('takes a second press on Cancel for the same one, and not for what is there next', async () => {
+      const user = await startAdding()
+      await user.dblClick(screen.getByRole('button', { name: 'Cancel' }))
+      await user.click(screen.getByRole('button', { name: 'From a saved file' }))
+      await user.type(field(), '{Enter}')
+      expect(app).not.toHaveBeenCalledWith('add_source_file', expect.anything())
+      expect(app.mock.calls.filter(([command]) => command === 'add_source')).toHaveLength(1)
+      await pass(600)
+      await user.click(screen.getByRole('button', { name: 'From a saved file' }))
+      expect(app).toHaveBeenCalledWith('add_source_file', expect.anything())
+    })
+
+    it('says where the answer is awaited, when a window has it', async () => {
+      arrived = { done: 0, total: null, window: true }
+      await startAdding()
+      await pass(5100)
+      expect(screen.getByRole('status')).toHaveTextContent(/A window is open for this address/)
     })
 
     it('stops reading one again, whose card is as it was', async () => {

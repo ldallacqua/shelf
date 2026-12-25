@@ -123,14 +123,27 @@ export const StillReading: Story = {
 }
 
 export const SlowWithASize: Story = {
-  args: { ...Adding.args, list: [source()], slow: { arrived: { done: 470_710, total: null } } },
+  args: {
+    ...Adding.args,
+    list: [source()],
+    slow: { arrived: { done: 470_710, total: null, window: false } },
+  },
 }
 
 export const SlowOfASize: Story = {
   args: {
     ...Adding.args,
     list: [source()],
-    slow: { arrived: { done: 470_710, total: 3_779_412 } },
+    slow: { arrived: { done: 470_710, total: 3_779_412, window: false } },
+  },
+}
+
+/** Its address only answers a browser, and the window it opened may be waiting for the person. */
+export const AWindowIsOpen: Story = {
+  args: {
+    ...Adding.args,
+    list: [source()],
+    slow: { arrived: { done: 0, total: null, window: true } },
   },
 }
 
@@ -141,7 +154,7 @@ export const StoppedWaiting: Story = {
     list: [source()],
     said: {
       tone: 'done',
-      text: 'This page stopped waiting. The app may still finish, and then the source appears here.',
+      text: 'You stopped waiting. Save State may still finish by itself, and this page shows it if it does.',
     },
   },
 }
@@ -150,7 +163,7 @@ export const ReadingOneAgainSlowly: Story = {
   args: {
     list: [source(), source({ id: 'two', name: 'Another made-up source' })],
     reading: 'one',
-    slow: { arrived: { done: 470_710, total: 3_779_412 } },
+    slow: { arrived: { done: 470_710, total: 3_779_412, window: false } },
   },
 }
 
