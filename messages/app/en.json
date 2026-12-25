@@ -4,20 +4,20 @@
     "eyebrow": "Save State for Windows",
     "title": "Welcome to Save State",
     "lead": "The same shelf as on the site, in a window of its own, with what only an app on your PC can do.",
-    "same": "It’s the same account and the same shelf as on the site.",
+    "same": "Already have a shelf on the site? Sign in with the same account.",
     "cardsHeading": "What only the app does",
     "cards": {
       "play": {
         "title": "Press Play",
-        "body": "Start a game from its file, chosen once, or through Steam. Ready to play then shows only what this PC can start."
+        "body": "Start a game from its file, chosen once, or through Steam. The Ready to play button then shows only what this PC can start."
       },
       "hours": {
         "title": "Your hours, counted",
-        "body": "While you play a game it can start, the time adds up on your shelf, across your PCs. To count it, the app starts with Windows, in the tray. Settings turns that off."
+        "body": "While you play a PC game Save State can start, the time adds up on your shelf, across your PCs. To count it, the app starts with Windows, in the tray. Settings turns that off."
       },
       "saves": {
         "title": "Saves, backed up",
-        "body": "For a game you play from its file, turn them on: they’re backed up when you stop, and reach your other PCs through a folder, OneDrive or Google Drive."
+        "body": "For a game you play from its file, turn them on: they’re backed up on this PC when you stop. Choose a folder, OneDrive or Google Drive, and they reach your other PCs too."
       }
     }
   },

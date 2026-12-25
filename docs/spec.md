@@ -1880,7 +1880,7 @@ it for one game.
 
 **Built in the steps of [the desktop guide](desktop.md#4-the-steps) on 25 Oct 2026: Play on
 Steam in a browser, the app, Play in it, the window's own title bar, Ready to play, updates
-and the installer in one step. Hours not yet.** The owner
+and the installer in one step; hours after them.** The owner
 asked on 25 Oct 2026: "quero converter esse projeto não somente em um browser mas tbm em um
 projeto que vai rodar no meu computar para eu executar meus jogos direito dele, tipo o hydra
 sabe. [...] Eu vou poder apontar o caminho no meu pc do game local e ele vai rodar o game, se o
@@ -1940,17 +1940,18 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
 - **The first start** (25 Dec 2026, a design pass on installing and starting). Signed out, the app opens on
   its **welcome**, never on the landing page, which is about getting the app: the mark on its lit shelf,
   "Welcome to Save State", **Create your shelf** (Crie sua estante) and **Sign in** (Entrar), a line
-  saying it is the same account and the same shelf as on the site, and three cards on what only the app
+  telling someone with a shelf on the site to sign in with the same account, and three cards on what only the app
   does: Play, hours and saves, each with what it needs. It is one screen, with no steps: setting a shelf
   up stays the one place for that, after signing up. It shows on every signed-out start and after signing
-  out in the app, and never to someone signed in or in a browser, which its address takes home.
+  out in the app, and never to someone signed in or in a browser, which its address takes home. One exception: when the sign-in was ended elsewhere, the app
+  can't tell as it starts, so the landing page may show for the moment it takes the server to say so.
 - **Updates come by themselves.** Each time the app starts, a small window looks for a newer
   version; it downloads and installs one, saying how far it is, then opens Save State.
 - **The installer is public,** on this repository's releases.
-- **Hours,** built after Play: the time a game started from its file is open is added to its
-  PC copy, as a store's hours are, but paused once no key, mouse or controller has moved for
-  five minutes, so a game left running does not count as played (4.7). A game started through
-  Steam is counted by Steam and its sync, never twice.
+- **Hours,** built after Play: the time a game the app can start is open, however it was opened, is added
+  to its PC copy, as a store's hours are, but paused once no key, mouse or controller has moved for
+  five minutes, so a game left running does not count as played (4.7). For a game on Steam the larger of
+  the app's figure and Steam's shows, never the two added ([ADR 005, section 12](adr/005-desktop-app.md)).
 
 **Done when**
 
@@ -1966,7 +1967,8 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
   closes from the header.
 - Ready to play leaves exactly the games with a file that is still there or a Steam app
   installed, in every view, with counts to match.
-- Signed out, the app opens on the welcome and the landing page never shows; signing out leads there.
+- Signed out, the app opens on the welcome and the landing page never shows, but for the exception above;
+  signing out leads there.
 - The installer opens Save State without a click, and a newer release is installed at the next start
   without one.
 
