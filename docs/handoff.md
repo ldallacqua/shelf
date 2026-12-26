@@ -32,8 +32,8 @@ name changes in a pull request of its own). Two branches, in this order, and the
 - **0.20.0 is the app's own first run** (PRs 239, 240, 241, 244, 245 and 246): its installer, folder and executable
   say Save State, in place of Shelf's, with the sign-in kept; the installer is a window of its own; the splash and
   `/welcome` are new; an update waits for a press on **Update** instead of going in at the start; a slow download
-  source says it is still being read, and can be cancelled. `pnpm desktop:check` passed on all of it together. The
-  owner gave the OK to publish it on 25 Dec 2026. An app up to 0.19.1 still updates to it by itself.
+  source says it is still being read, and can be cancelled. `pnpm desktop:check` passed on all of it together.
+  Published with the owner's OK on 25 Dec 2026. An app up to 0.19.1 still updates to it by itself.
 - **Later:** the old address redirects to the domain (step 10), once the installed apps have updated; until
   then an app from before step 8 would be sent to the browser.
 
