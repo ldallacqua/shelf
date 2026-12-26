@@ -86,7 +86,7 @@ language the browser asks for.
 | `/en/settings` | Settings ([section 2.1](#21-settings)): every page below, by whose it is, each with what it holds. A phone starts here |
 | `/en/settings/profile` | The account's: the shelf's name and handle |
 | `/en/settings/privacy` | Privacy & content: who can see the shelf and hiding my private games from myself (the account's, 11.1), and hiding adult games (this device's, 3.13) |
-| `/en/settings/platforms` | The account's: the platforms it syncs from ([section 4.4](#44-from-a-store-or-console)) |
+| `/en/settings/platforms` | The account's: the platforms it syncs from ([section 4.4](#44-from-a-store-or-console)), and the computers with Save State for Steam ([section 4.8](#48-scores-in-steam)) |
 | `/en/settings/security` | The account's: the password, signing out everywhere, and, last, deleting the account |
 | `/en/settings/appearance` | This device's: the theme, the colors ([section 9](#9-themes)), the language and experimental views (3.6) |
 | `/en/settings/app` | In Save State for Windows alone: starting with Windows, and this computer's name (7.3). A browser is told the page is the app's |
@@ -99,6 +99,7 @@ language the browser asks for.
 | `/en/account/hours` | The games whose stores report far past IGDB's time, to take idle time out of; Organize's second tab ([section 4.7](#47-hours-a-store-counted)) |
 | `/en/account/archived` | One's archived games, to bring back; Organize's third tab ([section 7.4](#74-archiving-a-game)) |
 | `/en/account/duel` | The duel: my games two at a time, in a bracket, until one is left to play next ([section 3.14](#314-the-duel-choosing-what-to-play-next)) |
+| `/en/connect` | Allowing a computer's Save State for Steam into one's account, by the code Steam shows ([section 4.8](#48-scores-in-steam)). Not listed by search engines |
 | `/en/privacy` | What Save State keeps about a person, where, who sees it, and how to remove it, Save State for Windows' saves and downloads included; last, whose marks Steam, Nintendo, PlayStation and Xbox are |
 | `/en/terms` | The terms for using Save State, its API and Save State for Windows: one's account and shelf, fair use, other services, downloads, saves, what Save State can't promise, and changes |
 | `/llms.txt` | A plain-text guide to the site for AI tools |
@@ -1355,6 +1356,25 @@ keeps the figure whole and not below nothing instead.
 - Both themes, both languages, a phone.
 
 ---
+
+### 4.8 Scores in Steam
+
+Save State for Steam, the plugin ([ADR 012](adr/012-steam-plugin-here.md)), gives games scores inside Steam. The
+owner, 25 Dec 2026: "se eu der uma nota no save-state-steam, vai sincronizar no save-state", with Save State as
+the source of truth. How: [ADR 013](adr/013-steam-plugin-account.md).
+
+- **Connecting.** The plugin shows a code and opens `/connect` with it. The page shows the computer's name and
+  the code, warns to allow only what I started myself, and says what it will be able to do: read my games'
+  scores and change them, and nothing else. Signed out, I sign in and come back to the same code. Without a
+  code, or with one that is over, I type it.
+- **My computers.** Settings > Platforms lists each one, when it was connected and last used, and disconnects
+  it after asking. The scores stay in both places.
+- **Which score stays.** Changed on one side, it is changed on the other. Changed on both, Save State's stays.
+  Taking a score away takes it away in both. A game that is not in my library keeps its score in Steam, which
+  is sent once I add it.
+- **Nothing before I say so.** The first sync shows, in Steam, how many scores go each way, and waits.
+- **Quietly.** Private games' scores are kept in step as any other's, and no page, count or message says that
+  any of them is private.
 
 ## 5. Filters
 

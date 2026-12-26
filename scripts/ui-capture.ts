@@ -199,6 +199,148 @@ async function openMarksKey(page: Page) {
   await page.getByRole('dialog').getByRole('term').first().waitFor()
 }
 
+/** Answers one of the page's requests to Save State with this, then opens the page again. */
+const answering = async (page: Page, address: string, status: number, json: unknown) => {
+  await page.route(address, (route) => route.fulfill({ status, json }))
+  await page.reload()
+}
+
+const STEAM_CODE = '**/api/v1/me/steam/codes/**'
+const askedWith = (computer: string) => ({ code: 'BCDF-GHJK', computer })
+
+/** Connecting Steam (ADR 013), in each state; the codes are made up, and answered here. */
+const connectScenes: Scene[] = [
+  { name: 'typing', path: '/connect' },
+  {
+    name: 'incomplete',
+    path: '/connect',
+    act: async (page) => {
+      await fill(page, 'code', 'BCDF')
+      await page.locator('main form button[type="submit"]').click()
+      await page.locator('[aria-invalid="true"]').waitFor()
+    },
+  },
+  {
+    name: 'asking',
+    act: async (page) => {
+      await answering(page, STEAM_CODE, 200, askedWith('DESKTOP-7Q2LK9'))
+      await page.locator('main dl').waitFor()
+    },
+  },
+  {
+    name: 'asking-long-name',
+    act: async (page) => {
+      await answering(page, STEAM_CODE, 200, askedWith('W'.repeat(60)))
+      await page.locator('main dl').waitFor()
+    },
+  },
+  {
+    name: 'allowed',
+    act: async (page) => {
+      await answering(page, STEAM_CODE, 200, askedWith('DESKTOP-7Q2LK9'))
+      await page.getByRole('button', { name: /^(Allow|Permitir)$/ }).click()
+      await page.locator('main a[href*="steam-plugin"]').waitFor()
+    },
+  },
+  {
+    name: 'denied',
+    act: async (page) => {
+      await answering(page, STEAM_CODE, 200, askedWith('DESKTOP-7Q2LK9'))
+      await page.getByRole('button', { name: /^(Don’t allow|Não permitir)$/ }).click()
+      await page.getByRole('heading', { name: /^(Not connected|Não conectado)$/ }).waitFor()
+    },
+  },
+  {
+    name: 'unread',
+    expectedErrors: 'The code is refused on purpose, which the browser logs.',
+    act: async (page) => {
+      await answering(page, STEAM_CODE, 500, { error: { code: 'failed', message: '' } })
+      await page.locator('main [role="alert"]').waitFor()
+    },
+  },
+  {
+    name: 'unknown',
+    expectedErrors: 'No such code is waiting, so the server answers 404, which the browser logs.',
+    act: (page) => page.locator('input[name="code"]').waitFor(),
+  },
+  {
+    name: 'too-many',
+    expectedErrors: 'The code is refused on purpose, which the browser logs.',
+    act: async (page) => {
+      await answering(page, STEAM_CODE, 429, { error: { code: 'too-many', message: '' } })
+      await page.locator('main [role="alert"]').waitFor()
+    },
+  },
+]
+
+const STEAM_COMPUTERS = '**/api/v1/me/steam/computers**'
+
+/** Its first row's Disconnect, brought into the picture. */
+const steamSection = async (page: Page) => {
+  const section = page.locator('#steam-plugin')
+  await section.waitFor()
+  await page.waitForTimeout(800)
+  await section.evaluate((it) => it.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  return section
+}
+
+/** The computers with Steam connected (ADR 013), made up and answered here. */
+const twoComputers = async (page: Page) => {
+  const now = Date.now()
+  await answering(page, STEAM_COMPUTERS, 200, {
+    computers: [
+      {
+        id: '00000000-0000-4000-a000-000000000001',
+        computer: 'DESKTOP-7Q2LK9',
+        connectedAt: now - 9 * 86_400_000,
+        lastUsedAt: now - 3 * 60_000,
+      },
+      {
+        id: '00000000-0000-4000-a000-000000000002',
+        computer: 'LIVING-ROOM-COMPUTER-WITH-A-LONG-NAME-THAT-GOES-ON-AND-ON',
+        connectedAt: now - 60 * 86_400_000,
+        lastUsedAt: now - 20 * 86_400_000,
+      },
+    ],
+  })
+  const section = await steamSection(page)
+  await section.locator('li').first().waitFor()
+  return section
+}
+
+const platformScenes: Scene[] = [
+  { name: 'open' },
+  { name: 'steam-none', act: async (page) => void (await steamSection(page)) },
+  { name: 'steam-two', act: async (page) => void (await twoComputers(page)) },
+  {
+    name: 'steam-asking',
+    act: async (page) => {
+      const section = await twoComputers(page)
+      await section.locator('li button').first().click()
+      await section.locator('[data-confirming]').waitFor()
+    },
+  },
+  {
+    name: 'steam-gone',
+    act: async (page) => {
+      const section = await twoComputers(page)
+      await section.locator('li button').first().click()
+      await page.route(STEAM_COMPUTERS, (route) => route.fulfill({ json: { disconnected: true } }))
+      await section.locator('[data-confirming] button').last().click()
+      await section.locator('p[role="status"]', { hasText: 'DESKTOP' }).waitFor()
+    },
+  },
+  {
+    name: 'steam-unread',
+    expectedErrors: 'The list is refused on purpose, which the browser logs.',
+    act: async (page) => {
+      await answering(page, STEAM_COMPUTERS, 500, { error: { code: 'failed', message: '' } })
+      const section = await steamSection(page)
+      await section.locator('[role="alert"]').waitFor()
+    },
+  },
+]
+
 /** Hiding my private games, in each state; no request reaches the account the scenes share. */
 const privacyScenes: Scene[] = [
   { name: 'open' },
@@ -637,7 +779,7 @@ const screens: Screen[] = [
     name: `settings-${page}`,
     path: `/settings/${page}`,
     who: 'owner' as const,
-    scenes: page === 'privacy' ? privacyScenes : undefined,
+    scenes: page === 'privacy' ? privacyScenes : page === 'platforms' ? platformScenes : undefined,
   })),
   { name: 'shelf', path: `${SHELF}/shelves/short-ones` },
   { name: 'trophies', path: `${SHELF}/trophies` },
@@ -666,6 +808,8 @@ const screens: Screen[] = [
     scenes: sourceScenes,
   },
   { name: 'consent', path: '/consent' },
+  { name: 'connect-visitor', path: '/connect?code=BCDF-GHJK' },
+  { name: 'connect', path: '/connect?code=BCDF-GHJK', who: 'owner', scenes: connectScenes },
   { name: 'privacy', path: '/privacy' },
   { name: 'terms', path: '/terms' },
   { name: 'missing', path: '/u/sample/game/no-such-game', allowErrors: true },

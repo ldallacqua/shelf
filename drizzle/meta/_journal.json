@@ -253,6 +253,13 @@
       "when": 1798273945891,
       "tag": "0035_hide-private",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1798306467859,
+      "tag": "0036_steam-connections",
+      "breakpoints": true
     }
   ]
 }

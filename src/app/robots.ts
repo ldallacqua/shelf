@@ -15,7 +15,7 @@ const VIEW_PARAMETERS = ['q', 'sort', 'group', 'view', 'seed', 'by', 'rarity'] a
  * Search engines may read the public pages (architecture, section 16), but
  * not the same page in every filter: a crawler that followed them spent the
  * database's month of reads in days (section 25). The API is for programs,
- * which `/llms.txt` describes; one's account and an assistant's consent page
+ * which `/llms.txt` describes; one's account, an assistant's consent page and a computer's
  * are no one else's. Pages that must not be listed, a private shelf or the
  * design foundations among them, say so themselves.
  */
@@ -28,6 +28,7 @@ export default function robots(): MetadataRoute.Robots {
         '/api/',
         '/*/account',
         '/*/consent',
+        '/*/connect',
         '/*/downloads',
         '/*/welcome',
         // Wherever the parameter stands in the query: first, or after another.

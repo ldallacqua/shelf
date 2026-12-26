@@ -62,7 +62,12 @@ export function NintendoSignIn({
           <div className="grid gap-2">
             <span>{t('nintendo.step1')}</span>
             <span>
-              <Button asChild variant="primary">
+              {/* Its words are wider than the smallest phone's card: there they take two lines. */}
+              <Button
+                asChild
+                variant="primary"
+                className="h-auto min-h-10 max-w-full py-2 whitespace-normal pointer-coarse:h-auto pointer-coarse:min-h-11"
+              >
                 <a
                   href={connectAddress('nintendo', locale)}
                   target="_blank"

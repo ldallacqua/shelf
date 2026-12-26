@@ -31,6 +31,7 @@ import type {
 } from '@/domain/library/editing'
 import type { Device } from '@/domain/library/devices'
 import { steamFirst, type GameExtras, type ShelfScore } from '@/domain/library/game-page'
+import { appsOfGames, type AppClaim, type SteamScore } from '@/domain/library/steam-scores'
 import { linksOfRecord, mergeStoreLinks, steamStoreLink } from '@/domain/library/store-links'
 import { accountsReading } from '@/server/library/read-from'
 import {
@@ -936,6 +937,57 @@ export const readOwnerPlay = async (db: Executor, libraryId: string): Promise<Pl
       return [{ slug: primary.slug, entryId, steam: steam?.known ?? [] }]
     })
     .sort((a, b) => a.slug.localeCompare(b.slug))
+}
+
+/**
+ * Every Steam app of a library's games, with the game's score (ADR 013). Archived games are left
+ * out, as everywhere. Which game an app is comes from `appsOfGames`.
+ */
+export const readSteamScores = async (
+  db: Executor,
+  libraryId: string,
+): Promise<Map<string, SteamScore>> => {
+  const [versionRows, ownedRows] = await Promise.all([
+    db
+      .select({
+        entryId: entryVersions.entryId,
+        relation: entryVersions.relation,
+        rating: entries.rating,
+        storeIds: games.storeIds,
+      })
+      .from(entryVersions)
+      .innerJoin(entries, eq(entries.id, entryVersions.entryId))
+      .innerJoin(games, eq(games.id, entryVersions.gameId))
+      .where(and(eq(entries.userId, libraryId), isNull(entries.archivedAt))),
+    db
+      .select({ entryId: copies.entryId, app: sourceItems.storeId })
+      .from(sourceItems)
+      .innerJoin(copies, eq(copies.id, sourceItems.copyId))
+      .where(and(eq(sourceItems.userId, libraryId), eq(sourceItems.source, 'steam'))),
+  ])
+  const scoreOf = new Map(versionRows.map((row) => [row.entryId, row.rating]))
+  const claims = [
+    ...ownedRows.map((row): AppClaim => ({ ...row, by: 'owned' })),
+    ...versionRows.flatMap((row) =>
+      row.storeIds.flatMap((store): AppClaim[] =>
+        store.source === 'steam'
+          ? [
+              {
+                entryId: row.entryId,
+                app: store.uid,
+                by: row.relation === 'primary' ? 'game' : 'version',
+              },
+            ]
+          : [],
+      ),
+    ),
+  ].filter((claim) => scoreOf.has(claim.entryId))
+  return new Map(
+    [...appsOfGames(claims)].map(([app, entryId]) => [
+      app,
+      { entryId, score: scoreOf.get(entryId) ?? null },
+    ]),
+  )
 }
 
 const byEntry = <Row extends { entryId: string }>(rows: readonly Row[]) => {
