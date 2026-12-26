@@ -9,6 +9,7 @@ import {
   ProfileSettings,
   SecuritySettings,
 } from '@/features/owner/account-settings'
+import { PrivateGamesGhost, PrivateGamesView } from '@/features/owner/private-games'
 
 import { AppOnly, AppPageGhost } from './app-only'
 import { AppearanceSettings } from './appearance'
@@ -87,11 +88,37 @@ export const Frame: Story = {
 
 export const Profile: Story = { beforeEach: signedIn, render: () => <ProfileSettings /> }
 
-/** Who can see the shelf is the account's; adult games are this device's. */
+/** Who can see the shelf, and whether I see my private games, are the account's; adult games are this device's. */
 export const PrivacyAndContent: Story = {
   beforeEach: signedIn,
   render: () => <PrivacySettings />,
 }
+
+const privateGames = { onChange: () => undefined }
+
+/** My private games, hidden from me too: off, as an account starts. */
+export const PrivateGamesShown: Story = {
+  render: () => <PrivateGamesView {...privateGames} hidden={false} />,
+}
+
+export const PrivateGamesHidden: Story = {
+  render: () => <PrivateGamesView {...privateGames} hidden />,
+}
+
+export const PrivateGamesSaving: Story = {
+  render: () => <PrivateGamesView {...privateGames} hidden saving="saving" />,
+}
+
+export const PrivateGamesSaved: Story = {
+  render: () => <PrivateGamesView {...privateGames} hidden saving="saved" />,
+}
+
+/** It goes back to how it was. */
+export const PrivateGamesFailed: Story = {
+  render: () => <PrivateGamesView {...privateGames} hidden={false} saving="failed" />,
+}
+
+export const PrivateGamesOnTheirWay: Story = { render: () => <PrivateGamesGhost /> }
 
 /** Its cards ask the server; here nothing answers, so they say so. */
 export const Platforms: Story = { beforeEach: signedIn, render: () => <PlatformSettings /> }

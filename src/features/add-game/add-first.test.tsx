@@ -9,7 +9,7 @@ import { AddFirstGame } from './add-first'
 vi.mock('@/i18n/navigation', () => import('@/test/navigation'))
 
 let mine = true
-vi.mock('@/features/owner/account', () => ({ useIsMine: () => mine }))
+vi.mock('@/features/owner/account', () => ({ useIsMine: () => mine, useOwnView: () => 0 }))
 
 /**
  * The empty shelf's two ways in (spec 3.10), on one's own shelf: a game by

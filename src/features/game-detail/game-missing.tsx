@@ -12,6 +12,7 @@ import { Button } from '@/ui/button'
 
 import { GameSkeleton } from './game-skeleton'
 import { PrivateGameLater } from './private-game-later'
+import { usePageTitle } from './use-page-title'
 
 /**
  * A game's address with no game behind it on its shelf: it may have been
@@ -25,11 +26,12 @@ export function GameMissing({ slug }: { slug?: string }) {
   const library = useTranslations('Library')
   const { handle } = useShelf()
   const account = useAccount()
+  const checking = Boolean(slug) && account.status === 'checking'
+  const own = account.status === 'signed-in' && account.handle === handle ? slug : undefined
+  usePageTitle(checking || own ? undefined : t('metaNotFound'))
 
-  if (slug && account.status === 'checking') return <GameSkeleton />
-  if (slug && account.status === 'signed-in' && account.handle === handle) {
-    return <PrivateGameLater slug={slug} />
-  }
+  if (checking) return <GameSkeleton />
+  if (own) return <PrivateGameLater slug={own} />
 
   return (
     <Page>

@@ -19,6 +19,7 @@ let who: AccountState
 vi.mock('@/features/owner/account', () => ({
   useAccount: () => who,
   useIsMine: () => true,
+  useOwnView: () => 0,
 }))
 
 /**

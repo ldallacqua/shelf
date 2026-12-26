@@ -6,7 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import { LibraryLink } from '@/features/game-detail/back-to-library'
 import { useArriving } from '@/features/game-detail/hand-off'
-import { useIsMine } from '@/features/owner/account'
+import { useIsMine, useOwnView } from '@/features/owner/account'
 import { Button } from '@/ui/button'
 
 import { BesideColumn, BesideGhost } from './beside-ghost'
@@ -64,6 +64,7 @@ export function LibraryBeside() {
   const known = useKnownShelf(handle)
   const wide = useWide()
   const mine = useIsMine(handle)
+  const ownView = useOwnView()
 
   const shelf = known?.shelf ?? handed?.shelf
   // A visibility change rotates the public file key; never reuse the old hand-over then.
@@ -111,7 +112,7 @@ export function LibraryBeside() {
     <BesideColumn>
       {List && handle && shelf && wanted ? (
         <List
-          key={`${handle}:${shelf.files.kind === 'public' ? shelf.files.key : 'mine'}`}
+          key={`${handle}:${shelf.files.kind === 'public' ? shelf.files.key : `mine:${ownView}`}`}
           handle={handle}
           slug={slug}
           shelf={shelf}

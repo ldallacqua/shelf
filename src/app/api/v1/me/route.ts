@@ -24,21 +24,27 @@ export async function GET(request: Request) {
     headers.append('Set-Cookie', `${SIGNED_IN_HINT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`)
   }
   if (!account) return Response.json({ signedIn: false }, { headers })
-  const { id, ...shown } = account
+  const { id: _, ...shown } = account
   // How many games wait for a status, for the header's count (spec 4.5).
-  return Response.json({ signedIn: true, ...shown, waiting: await waitingOf(id) }, { headers })
+  return Response.json({ signedIn: true, ...shown, waiting: await waitingOf(account) }, { headers })
 }
 
 /**
- * Changes the account's own name, handle, or whether its shelf is public:
- * `{ name?, handle?, shelfPublic? }`. A taken or unfit handle answers 409
+ * Changes the account's own name, handle, whether its shelf is public, or
+ * whether its private games are hidden from it too:
+ * `{ name?, handle?, shelfPublic?, hidePrivate? }`. Answers with the account,
+ * its library's new version and how many games wait. A taken or unfit handle answers 409
  * or 400 with why.
  */
 export async function PATCH(request: Request) {
   const result = await changeMyAccount(await bodyOf(request))
   if (result.ok) {
     const { id: _, ...shown } = result.account
-    return Response.json({ signedIn: true, ...shown }, { headers: PRIVATE })
+    const waiting = await waitingOf(result.account)
+    return Response.json(
+      { signedIn: true, ...shown, waiting, version: result.version },
+      { headers: PRIVATE },
+    )
   }
   if (result.reason === 'handle') {
     // The code says why: handle-taken, handle-short, handle-long, handle-shape, handle-reserved.

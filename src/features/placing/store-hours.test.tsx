@@ -18,7 +18,7 @@ import { StoreHours } from './store-hours'
 vi.mock('@/i18n/navigation', () => import('@/test/navigation'))
 
 let who: AccountState
-vi.mock('@/features/owner/account', () => ({ useAccount: () => who }))
+vi.mock('@/features/owner/account', () => ({ useAccount: () => who, useOwnView: () => 0 }))
 
 const client = vi.hoisted(() => ({
   update: vi.fn(async () => ({ ok: true as const, value: { version: 7 } })),

@@ -39,14 +39,16 @@ export function useKeywords(
   version: number,
   wanted: boolean,
 ): GameKeywords | undefined {
-  const [loaded, setLoaded] = useState<{ version: number; keywords: GameKeywords }>()
+  const [loaded, setLoaded] = useState<{ key: string; keywords: GameKeywords }>()
+  // Which file: a public shelf's own account turns to its own once the browser knows whose it is.
+  const key = `${files.kind === 'public' ? files.key : 'mine'}:${version}`
 
   useEffect(() => {
-    if (!wanted || loaded?.version === version) return
+    if (!wanted || loaded?.key === key) return
     let current = true
     load(files, version)
       .then((keywords) => {
-        if (current) setLoaded({ version, keywords })
+        if (current) setLoaded({ key, keywords })
       })
       .catch(() => {
         // Keyword filters match nothing until the file arrives; the panel says it is loading.
@@ -54,9 +56,9 @@ export function useKeywords(
     return () => {
       current = false
     }
-    // A shelf's files are the same for as long as its page is open.
+    // `key` says which file, by its address and version.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, wanted, loaded?.version])
+  }, [key, wanted, loaded?.key])
 
-  return loaded?.version === version ? loaded.keywords : undefined
+  return loaded?.key === key ? loaded.keywords : undefined
 }

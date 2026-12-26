@@ -7,6 +7,7 @@ import { ShelfProvider } from '@/features/library/shelf'
 import type { ShelfInfo } from '@/features/library/shelf-address'
 
 import { GameDetail } from './game-detail'
+import { UnlessHidden } from './unless-hidden'
 
 export { loadEditor } from './owner-mine'
 
@@ -28,15 +29,17 @@ type DrawnPageProps = {
 export function drawPage({ shelf, game, tags, platforms, placeholder }: DrawnPageProps) {
   return (
     <ShelfProvider shelf={shelf}>
-      <GameDetail
-        handle={shelf.handle}
-        game={game}
-        tags={tags}
-        platforms={platforms}
-        placeholder={placeholder}
-        above={<GameAbove handle={shelf.handle} slug={game.slug} />}
-        editable
-      />
+      <UnlessHidden handle={shelf.handle} slug={game.slug} title={game.title}>
+        <GameDetail
+          handle={shelf.handle}
+          game={game}
+          tags={tags}
+          platforms={platforms}
+          placeholder={placeholder}
+          above={<GameAbove handle={shelf.handle} slug={game.slug} />}
+          editable
+        />
+      </UnlessHidden>
     </ShelfProvider>
   )
 }

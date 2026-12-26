@@ -523,12 +523,12 @@ export const getAchievementWall = async (
   return achievementWall(library, unlocks, new Date().getUTCFullYear(), { scope, q, rarity })
 }
 
-/** The trophy page's achievements in the signed-in account's own library, private games among them. */
+/** The trophy page's achievements in the signed-in account's own library, private games among them unless it hides them (spec 11.1). */
 export const myAchievementWall = (language: AchievementLanguage, options: AchievementOptions) =>
   forAccount(async (account) => {
     const [library, unlocks] = await Promise.all([
-      readMyLibrary(account.id),
-      achievementsFor(account.id).unlocks(language, { mine: true }),
+      readMyLibrary(account),
+      achievementsFor(account.id).unlocks(language, { mine: !account.hidePrivate }),
     ])
     return achievementWall(library, unlocks, new Date().getUTCFullYear(), options)
   })
@@ -539,12 +539,14 @@ export const languageOf = (value: unknown): AchievementLanguage =>
 
 const slugParam = z.string().min(1).max(200)
 
-/** A game's achievements in the signed-in account's own library, private games among them. */
+/** A game's achievements in the signed-in account's own library, private games among them unless it hides them (spec 11.1). */
 export const myGameAchievements = (slug: unknown, language: AchievementLanguage) => {
   const parsed = slugParam.safeParse(slug)
   if (!parsed.success) return invalid()
   return forAccount(async (account) => {
-    const found = await achievementsFor(account.id).game(parsed.data, language, { mine: true })
+    const found = await achievementsFor(account.id).game(parsed.data, language, {
+      mine: !account.hidePrivate,
+    })
     if (!found) throw new LibraryError('not-found', `There is no game called ${parsed.data}`)
     return found
   })

@@ -18,22 +18,9 @@ import { accountChanged, forgetAccount, openAfresh, type SignedIn, useAccount } 
 import { AdultGames } from './adult-games'
 import { HandleField, useHandleCheck } from './handle-field'
 import { PasswordField } from './password-field'
+import { PrivateGames, PrivateGamesGhost } from './private-games'
+import { Message, post, type Said } from './saving'
 import { VisibilityChoice } from './visibility-choice'
-
-/** Said after an action, in the section it belongs to. */
-type Said = { tone: 'done' | 'trouble'; text: string }
-
-const post = async (path: string, body: unknown, method = 'POST') => {
-  const response = await fetch(path, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    cache: 'no-store',
-  })
-  const json = (await response.json().catch(() => undefined)) as
-    { code?: string; error?: { code?: string } } | undefined
-  return { response, code: json?.error?.code ?? json?.code, json }
-}
 
 /** A setting of the account's: the same wherever I sign in. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -41,22 +28,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     <SettingsSection title={title} scope="account">
       {children}
     </SettingsSection>
-  )
-}
-
-function Message({ said }: { said?: Said }) {
-  if (!said) return null
-  return (
-    <p
-      role={said.tone === 'trouble' ? 'alert' : 'status'}
-      className={
-        said.tone === 'trouble'
-          ? 'rounded-control border border-line-strong px-4 py-3'
-          : 'text-sm text-muted'
-      }
-    >
-      {said.text}
-    </p>
   )
 }
 
@@ -473,7 +444,10 @@ export function ProfileSettings() {
   )
 }
 
-/** Privacy and content: who sees the shelf (the account's), and adult games (this device's). */
+/**
+ * Privacy and content: who sees the shelf and whether I see my private games (the account's), and
+ * adult games (this device's).
+ */
 export function PrivacySettings() {
   const t = useTranslations('AccountPage')
   return (
@@ -490,6 +464,7 @@ export function PrivacySettings() {
               <Ghost order={2} className="mt-3 h-10 w-28 rounded-control pointer-coarse:h-11" />
             </div>
           </Section>
+          <PrivateGamesGhost />
           <AdultGames />
         </>
       }
@@ -497,6 +472,7 @@ export function PrivacySettings() {
       {(account) => (
         <>
           <VisibilitySettings account={account} />
+          <PrivateGames account={account} />
           <AdultGames />
         </>
       )}

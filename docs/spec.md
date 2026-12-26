@@ -85,7 +85,7 @@ language the browser asks for.
 | `/en/sign-in` | Sign-in, with an email address or handle, and a password |
 | `/en/settings` | Settings ([section 2.1](#21-settings)): every page below, by whose it is, each with what it holds. A phone starts here |
 | `/en/settings/profile` | The account's: the shelf's name and handle |
-| `/en/settings/privacy` | Privacy & content: who can see the shelf (the account's), and hiding adult games (this device's, 3.13) |
+| `/en/settings/privacy` | Privacy & content: who can see the shelf and hiding my private games from myself (the account's, 11.1), and hiding adult games (this device's, 3.13) |
 | `/en/settings/platforms` | The account's: the platforms it syncs from ([section 4.4](#44-from-a-store-or-console)) |
 | `/en/settings/security` | The account's: the password, signing out everywhere, and, last, deleting the account |
 | `/en/settings/appearance` | This device's: the theme, the colors ([section 9](#9-themes)), the language and experimental views (3.6) |
@@ -773,7 +773,8 @@ mostrar esses games."
 - **Remembered on this device,** like 2D or 3D, before the first paint: a reload, a new visit
   and every page keep it until it is switched off. It is not in the address, so a link I share
   shows the person who opens it what they chose. It belongs to whoever is at this screen, so it
-  is per device, not per account, and holds on every shelf seen on it.
+  is per device, not per account, and holds on every shelf seen on it. Hiding my private games
+  from myself is the account's instead (11.1).
 - **While it is on, adult games are drawn nowhere:** not on the shelf, the wall, the list,
   3D, the trophy wall, the placing page, or in the search inside the library, and never drawn
   first and taken away. The counts, the stats line and the stats leave them out, so the numbers
@@ -2517,7 +2518,8 @@ privado. Ou seja, so eu vejo ele no meu shelf."
 
 - **Private** (Privado), a switch per game in the editor, under Mine: off unless I turn it on,
   and saved at once, like everything there.
-- **On my own shelf, signed in, it is there as ever,** in every view, count and stat, with a
+- **On my own shelf, signed in, it is there as ever** (unless I hide my private games from
+  myself too, below), in every view, count and stat, with a
   small closed lock on the box's foot, the same mark on the wall and in the list, and "only you
   see it" in its name. In 3D the box's name says so; no lock is drawn on it. `is:private` finds
   them. Its own account's browser reads its own files for that: the public ones never carry it.
@@ -2530,6 +2532,26 @@ privado. Ou seja, so eu vejo ele no meu shelf."
 - **On a private shelf** every game is already only mine. The switch is still there, and what
   it says is kept for when the shelf goes public.
 - **A sync** never changes it, and the games it adds are not private.
+- **Hidden from me too** (built 26 Dec 2026). The owner asked on 26 Dec 2026 for "uma nova
+  configuração que esconde os jogos privados no save state tbm. Essa configuração pode ser feita a
+  level de conta." **Hide private games on your own shelf** (Esconder jogos privados na sua própria
+  estante) is a switch in Settings, Privacy & content, between who can see the shelf and adult
+  games. It is off until I turn it on, saved at once, and the account's, not the device's: it holds
+  wherever I sign in.
+  - **While it is on, my private games are nowhere of mine:** not on the shelf in any view, the
+    trophy wall, the duel, a filter's values, Organize and its count in the header, or in what my own
+    assistant reads (MCP); no count or stat has them, `is:private` finds none, and nothing says how
+    many there are. They are left out on the server, so no page or file holds one. Nothing is
+    deleted: turned off, they are back. A sync goes on updating them, search still says a game is
+    already on my shelf, and Save State for Windows still knows the games it can start.
+  - **A hidden game's own address** says, to its account alone, that the game is hidden, naming
+    none, the tab's title included, and leads to the library and to this setting. It has no button to show the game, since
+    that would show every private game on every device. To anyone else it is still "not found".
+  - **Making a game private while it is on** says beside the switch that it will leave, then takes
+    it away with a notice that names no game and has Undo, as archiving does.
+  - **Based on** the switch for adult games (3.13), archiving (7.4), and
+    [Nielsen Norman Group on toggle switches](https://www.nngroup.com/articles/toggle-switch-guidelines/):
+    a switch takes effect at once, and its label says what is so when it is on.
 - **The table above** has a row for it, "See a game marked private". The landing page's part 8,
   its question on who can see a shelf (15), and `/privacy` say that any one game can be kept to
   oneself.
@@ -2539,6 +2561,8 @@ privado. Ou seja, so eu vejo ele no meu shelf."
 - A private game's title, cover and data are in no public page, file, API or MCP answer,
   checked in the page source, and in no count or filter value a visitor sees.
 - Its own account sees it everywhere, marked, in both themes and both languages.
+- With private games hidden from oneself, no page, file, count or filter value of its own account
+  has one, and no page drawn before shows one after.
 - Switching it on or off is what a visitor sees the next time the shelf loads.
 
 ---

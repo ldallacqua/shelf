@@ -9,7 +9,7 @@ import type { SyncSource } from '@/domain/library/values'
 import { editClient } from '@/features/game-detail/edit-client'
 import { Cover } from '@/features/library/cover'
 import { libraryHref } from '@/features/library/shelf-address'
-import { useAccount } from '@/features/owner/account'
+import { useAccount, useOwnView } from '@/features/owner/account'
 import { announceChange } from '@/features/owner/library-change'
 import { Link } from '@/i18n/navigation'
 import { Button } from '@/ui/button'
@@ -48,6 +48,7 @@ export function StoreHours() {
   const account = useTranslations('AccountPage')
   const locale = useLocale()
   const who = useAccount('checking')
+  const ownView = useOwnView()
 
   if (who.status === 'visitor') {
     return (
@@ -71,7 +72,7 @@ export function StoreHours() {
       </>
     )
   }
-  return <HoursList handle={who.handle} />
+  return <HoursList key={ownView} handle={who.handle} />
 }
 
 /** The list on its way, under the words that say what it is. */

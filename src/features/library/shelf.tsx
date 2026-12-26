@@ -1,8 +1,8 @@
 'use client'
 
-import { createContext, use, type ReactNode } from 'react'
+import { createContext, Fragment, use, type ReactNode } from 'react'
 
-import { useIsMine } from '@/features/owner/account'
+import { useIsMine, useOwnView } from '@/features/owner/account'
 
 import type { ShelfInfo } from './shelf-address'
 
@@ -19,9 +19,10 @@ export function ShelfProvider({ shelf, children }: { shelf: ShelfInfo; children:
   // Its own account reads its own files, with the games only it sees (spec 11.1); a public
   // shelf's files never carry them.
   const mine = useIsMine(shelf.handle) && shelf.files.kind === 'public'
+  const ownView = useOwnView()
   return (
     <ShelfContext value={mine ? { ...shelf, files: { kind: 'mine' } } : shelf}>
-      {children}
+      <Fragment key={ownView}>{children}</Fragment>
     </ShelfContext>
   )
 }

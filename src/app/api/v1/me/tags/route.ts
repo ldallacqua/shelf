@@ -9,7 +9,7 @@ import { readMyLibrary } from '@/server/services/library'
 export async function GET(request: Request) {
   const { account } = await checkAccount(request.headers)
   if (!account) return failure(401, 'not-signed-in', 'Sign in first.')
-  const library = await readMyLibrary(account.id)
+  const library = await readMyLibrary(account)
   const worn = new Map<number, number>()
   for (const game of library.games) {
     for (const tag of game.tags) worn.set(tag, (worn.get(tag) ?? 0) + 1)

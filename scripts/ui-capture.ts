@@ -134,6 +134,35 @@ const answerPatch = (page: Page, answer: { status: number; json: unknown }) =>
     route.request().method() === 'PATCH' ? route.fulfill(answer) : route.continue(),
   )
 
+/** The account hides its private games (spec 11.1): what the server says of it, changed on the way. */
+const hidingPrivate = async (page: Page) => {
+  await page.route('**/api/v1/me', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const answer = await route.fetch()
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), hidePrivate: true } })
+  })
+  await page.reload()
+}
+
+/** The editor's switch, which a narrow window folds away under "Edit your game". */
+const privateSwitch = async (page: Page) => {
+  const fold = page.getByText(/^(Edit your game|Editar meu jogo)$/).filter({ visible: true })
+  const toggle = page.getByRole('switch', { name: /^(Private|Privado)/ })
+  await fold.or(toggle).first().waitFor()
+  // A press before the page answers to it opens nothing: press again until it has.
+  for (let tries = 0; tries < 10 && !(await toggle.isVisible()); tries += 1) {
+    await fold.click()
+    await toggle.waitFor({ timeout: 1500 }).catch(() => undefined)
+  }
+  // What is above it still grows as the page fills in, so it is put in the middle once that settles.
+  await page.waitForTimeout(1500)
+  await toggle.evaluate((it) => it.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  return toggle
+}
+
+/** The switch in the settings, which every scene presses without changing the shared account. */
+const pressPrivateGames = (page: Page) => page.locator('#private-games input').click()
+
 /** A filter the sample shelf answers with a few games, so chips, counts and a short shelf show. */
 const A_FILTER = 'genre:rpg status:backlog'
 
@@ -169,6 +198,46 @@ async function openMarksKey(page: Page) {
     .click()
   await page.getByRole('dialog').getByRole('term').first().waitFor()
 }
+
+/** Hiding my private games, in each state; no request reaches the account the scenes share. */
+const privacyScenes: Scene[] = [
+  { name: 'open' },
+  {
+    name: 'private-on',
+    act: async (page) => {
+      await page.route('**/api/v1/me', async (route) => {
+        if (route.request().method() !== 'PATCH') return route.continue()
+        const me = await (await page.request.get(`${BASE_URL}/api/v1/me`)).json()
+        await route.fulfill({ status: 200, json: { ...me, hidePrivate: true, version: 999_999 } })
+      })
+      await pressPrivateGames(page)
+      await page.locator('#private-games [role="status"]', { hasText: /Saved|Salv/ }).waitFor()
+    },
+  },
+  {
+    name: 'private-saving',
+    act: async (page) => {
+      await page.route('**/api/v1/me', (route) =>
+        route.request().method() === 'PATCH' ? undefined : route.continue(),
+      )
+      await pressPrivateGames(page)
+      await page.locator('#private-games [role="status"]:not(:empty)').waitFor()
+    },
+  },
+  {
+    name: 'private-failed',
+    expectedErrors: 'Saving is refused on purpose, which the browser logs.',
+    act: async (page) => {
+      await page.route('**/api/v1/me', (route) =>
+        route.request().method() === 'PATCH'
+          ? route.fulfill({ status: 500, json: { error: { code: 'failed' } } })
+          : route.continue(),
+      )
+      await pressPrivateGames(page)
+      await page.locator('#private-games [role="alert"]').waitFor()
+    },
+  },
+]
 
 const settingsPages = [
   'profile',
@@ -407,7 +476,51 @@ const screens: Screen[] = [
   { name: 'library-banners', path: `${SHELF}?view=banner` },
   { name: 'library-empty', path: '/u/{handle}', who: 'new' },
   { name: 'game', path: `${SHELF}/game/bloodborne` },
-  { name: 'game-mine', path: `${SHELF}/game/bloodborne`, who: 'owner' },
+  {
+    name: 'game-mine',
+    path: `${SHELF}/game/bloodborne`,
+    who: 'owner',
+    scenes: [
+      { name: 'open' },
+      {
+        name: 'private-hint',
+        act: async (page) => {
+          await hidingPrivate(page)
+          await privateSwitch(page)
+        },
+      },
+      {
+        name: 'private-hidden-notice',
+        act: async (page) => {
+          await hidingPrivate(page)
+          await answerPatch(page, { status: 200, json: { version: 999_999 } })
+          await (await privateSwitch(page)).click()
+          const notice = page.getByText(/hidden from you\.|escondido de você\./)
+          await notice.waitFor()
+          // It goes by itself; under the pointer, it stays for the picture.
+          await notice.hover()
+        },
+      },
+    ],
+  },
+  {
+    name: 'game-hidden',
+    path: `${SHELF}/game/no-such-private-game`,
+    who: 'owner',
+    allowErrors: true,
+    scenes: [
+      {
+        name: 'hidden',
+        act: async (page) => {
+          await page.route('**/api/v1/me/games/**', (route) =>
+            route.fulfill({ status: 404, json: { error: { code: 'hidden', message: '' } } }),
+          )
+          await page.reload()
+          await page.getByText(/This game is hidden|Este jogo está escondido/).waitFor()
+        },
+      },
+    ],
+  },
   { name: 'unsorted', path: '/account/unsorted', who: 'owner' },
   { name: 'hours', path: '/account/hours', who: 'owner' },
   { name: 'archived', path: '/account/archived', who: 'owner' },
@@ -542,6 +655,7 @@ const screens: Screen[] = [
     name: `settings-${page}`,
     path: `/settings/${page}`,
     who: 'owner' as const,
+    scenes: page === 'privacy' ? privacyScenes : undefined,
   })),
   { name: 'shelf', path: `${SHELF}/shelves/short-ones` },
   { name: 'trophies', path: `${SHELF}/trophies` },

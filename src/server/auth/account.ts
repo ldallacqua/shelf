@@ -28,6 +28,8 @@ export type Account = {
   image?: string
   /** Whether anyone may see its shelf. */
   shelfPublic: boolean
+  /** Whether its private games are left out of what it sees itself (spec 11.1). */
+  hidePrivate: boolean
 }
 
 /** What a session answered with: the account, and any cookie it renewed. */
@@ -39,6 +41,7 @@ type UserRow = {
   image?: string | null
   username?: string | null
   shelfPublic?: boolean | null
+  hidePrivate?: boolean | null
 }
 
 const toAccount = (user: UserRow): Account | undefined =>
@@ -48,6 +51,7 @@ const toAccount = (user: UserRow): Account | undefined =>
         handle: user.username,
         name: user.name,
         shelfPublic: user.shelfPublic !== false,
+        hidePrivate: user.hidePrivate === true,
         ...(user.image ? { image: user.image } : {}),
       }
     : undefined
@@ -78,6 +82,7 @@ export const accountOfUser = async (userId: string): Promise<Account | undefined
       image: users.image,
       username: users.username,
       shelfPublic: users.shelfPublic,
+      hidePrivate: users.hidePrivate,
     })
     .from(users)
     .where(eq(users.id, userId))

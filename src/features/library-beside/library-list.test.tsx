@@ -27,7 +27,7 @@ vi.mock('@/i18n/navigation', async () => ({
   useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
 }))
 vi.mock('@/features/library/use-library', () => ({ useLibrary: () => mocks.state }))
-vi.mock('@/features/owner/account', () => ({ useIsMine: () => false }))
+vi.mock('@/features/owner/account', () => ({ useIsMine: () => false, useOwnView: () => 0 }))
 vi.mock('@/features/library/use-ready', () => ({ useReadySlugs: () => null }))
 vi.mock('@/features/game-detail/drawn-page', () => ({
   drawPage: ({ game }: { game: { title: string } }) => <h1>{`${game.title}, drawn`}</h1>,

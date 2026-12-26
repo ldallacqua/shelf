@@ -17,7 +17,7 @@ import { Archived } from './archived'
 vi.mock('@/i18n/navigation', () => import('@/test/navigation'))
 
 let who: AccountState
-vi.mock('@/features/owner/account', () => ({ useAccount: () => who }))
+vi.mock('@/features/owner/account', () => ({ useAccount: () => who, useOwnView: () => 0 }))
 
 const client = vi.hoisted(() => ({
   bringBack: vi.fn(async (entryId: string) => ({

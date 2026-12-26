@@ -590,6 +590,32 @@ export const readShelfScore = async (
   return { rating: Number(found.rating), count: found.count }
 }
 
+/** Whether the game at this address is a private one, on the shelf: neither its title nor more is read. */
+export const isPrivateGame = async (
+  db: Executor,
+  libraryId: string,
+  slug: string,
+): Promise<boolean> => {
+  const [found] = await db
+    .select({ id: entries.id })
+    .from(entries)
+    .innerJoin(
+      entryVersions,
+      and(eq(entryVersions.entryId, entries.id), eq(entryVersions.relation, 'primary')),
+    )
+    .innerJoin(games, eq(games.id, entryVersions.gameId))
+    .where(
+      and(
+        eq(entries.userId, libraryId),
+        eq(games.slug, slug),
+        eq(entries.isPrivate, true),
+        isNull(entries.archivedAt),
+      ),
+    )
+    .limit(1)
+  return found !== undefined
+}
+
 /**
  * Every game's keywords, by its slug, with the names of the keywords used:
  * the second file. Keywords are many (thousands across a library), so the
@@ -984,11 +1010,18 @@ const steamAppsOf = (
  * the same moment's.
  */
 /** How many games stand in each status: the library's own counts, filter or none. */
-const statusCounts = (db: Db, libraryId: string) =>
+/** Whether an account's own private games are left out of its own reads too (spec 11.1). */
+type Own = { hidePrivate?: boolean }
+
+/** The condition an own read adds to leave them out, when the account asks for it. */
+const seenByOwner = (hidePrivate: boolean) =>
+  hidePrivate ? eq(entries.isPrivate, false) : undefined
+
+const statusCounts = (db: Db, libraryId: string, hidePrivate: boolean) =>
   db
     .select({ status: entries.status, count: sql<number>`count(*)` })
     .from(entries)
-    .where(and(eq(entries.userId, libraryId), isNull(entries.archivedAt)))
+    .where(and(eq(entries.userId, libraryId), isNull(entries.archivedAt), seenByOwner(hidePrivate)))
     .groupBy(entries.status)
 
 const tallyOf = (rows: readonly { status: string; count: number }[]): Tally => {
@@ -998,19 +1031,27 @@ const tallyOf = (rows: readonly { status: string; count: number }[]): Tally => {
 }
 
 /** The tally alone, for the page that sets a new shelf up: no game is read. */
-export const readStanding = async (db: Db, libraryId: string): Promise<Standing> => {
+export const readStanding = async (
+  db: Db,
+  libraryId: string,
+  { hidePrivate = false }: Own = {},
+): Promise<Standing> => {
   const [versionRow, statusRows] = await db.batch([
     db
       .select({ version: libraries.version })
       .from(libraries)
       .where(eq(libraries.userId, libraryId))
       .limit(1),
-    statusCounts(db, libraryId),
+    statusCounts(db, libraryId, hidePrivate),
   ])
   return { version: versionRow[0]?.version ?? 0, tally: tallyOf(statusRows) }
 }
 
-export const readUnsorted = async (db: Db, libraryId: string): Promise<Placing> => {
+export const readUnsorted = async (
+  db: Db,
+  libraryId: string,
+  { hidePrivate = false }: Own = {},
+): Promise<Placing> => {
   const waiting = sql`(select ${entries.id} from ${entries} where ${entries.userId} = ${libraryId} and ${entries.status} = 'unsorted')`
   const [
     versionRow,
@@ -1027,7 +1068,7 @@ export const readUnsorted = async (db: Db, libraryId: string): Promise<Placing> 
       .from(libraries)
       .where(eq(libraries.userId, libraryId))
       .limit(1),
-    statusCounts(db, libraryId),
+    statusCounts(db, libraryId, hidePrivate),
     db
       .select({
         entryId: entries.id,
@@ -1054,6 +1095,7 @@ export const readUnsorted = async (db: Db, libraryId: string): Promise<Placing> 
           eq(entries.userId, libraryId),
           eq(entries.status, 'unsorted'),
           isNull(entries.archivedAt),
+          seenByOwner(hidePrivate),
         ),
       ),
     db
@@ -1179,7 +1221,11 @@ export const readUnsorted = async (db: Db, libraryId: string): Promise<Placing> 
  * listed, on the account page, each with what it needs to be told apart and
  * brought back.
  */
-export const readArchived = async (db: Executor, libraryId: string): Promise<ArchivedGame[]> => {
+export const readArchived = async (
+  db: Executor,
+  libraryId: string,
+  { hidePrivate = false }: Own = {},
+): Promise<ArchivedGame[]> => {
   const rows = await db
     .select({
       entryId: entries.id,
@@ -1194,7 +1240,9 @@ export const readArchived = async (db: Executor, libraryId: string): Promise<Arc
       and(eq(entryVersions.entryId, entries.id), eq(entryVersions.relation, 'primary')),
     )
     .innerJoin(games, eq(games.id, entryVersions.gameId))
-    .where(and(eq(entries.userId, libraryId), isNotNull(entries.archivedAt)))
+    .where(
+      and(eq(entries.userId, libraryId), isNotNull(entries.archivedAt), seenByOwner(hidePrivate)),
+    )
     .orderBy(desc(entries.archivedAt))
   if (rows.length === 0) return []
   const owned = await db
@@ -1233,6 +1281,7 @@ export const readArchived = async (db: Executor, libraryId: string): Promise<Arc
 export const readStoreHours = async (
   db: Executor,
   libraryId: string,
+  { hidePrivate = false }: Own = {},
 ): Promise<StoreHoursGame[]> => {
   const rows = await db
     .select({
@@ -1255,6 +1304,7 @@ export const readStoreHours = async (
         isNull(entries.archivedAt),
         isNull(entries.idleMinutes),
         isNotNull(games.length),
+        seenByOwner(hidePrivate),
       ),
     )
   if (rows.length === 0) return []

@@ -21,6 +21,7 @@ vi.mock('@/features/owner/account', () => ({
   useAccount: () => ({ ...account }),
   useIsMine: (handle: string | undefined) =>
     account.status === 'signed-in' && account.handle === handle,
+  useOwnView: () => 0,
 }))
 
 const mine = vi.hoisted(() => ({ library: undefined as Library | undefined }))

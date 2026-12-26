@@ -31,6 +31,7 @@ import {
   readOwnerPlay,
   readStanding,
   readStoreHours,
+  readUnsorted,
 } from '@/server/library/read'
 import {
   addCopy,
@@ -625,6 +626,26 @@ describe('a game only its own account sees (spec 11.1)', () => {
     // Archived, it is in no answer at all, its own account's included (spec 7.4).
     await setArchived(db, me, entry, true)
     expect(await readKeywords(db, me, { mine: true })).toEqual(seen)
+  })
+
+  it('is in none of its own account’s lists and counts either, once that account hides them (spec 11.1)', async () => {
+    const hidden = { hidePrivate: true }
+    const entry = await createEntry(db, me, { primaryGameId: hades, status: 'unsorted' })
+    await createEntry(db, me, { primaryGameId: skyrim, status: 'unsorted' })
+    await updateEntry(db, me, entry, { private: true })
+
+    // Its own account sees it until it asks not to.
+    expect((await readStanding(db, me)).tally.unsorted).toBe(2)
+    expect((await readUnsorted(db, me)).games).toHaveLength(2)
+
+    expect((await readStanding(db, me, hidden)).tally.unsorted).toBe(1)
+    const waiting = await readUnsorted(db, me, hidden)
+    expect(waiting.games.map((game) => game.slug)).toEqual(['the-elder-scrolls-v-skyrim'])
+    expect(waiting.tally.unsorted).toBe(1)
+
+    await setArchived(db, me, entry, true)
+    expect(await readArchived(db, me)).toHaveLength(1)
+    expect(await readArchived(db, me, hidden)).toEqual([])
   })
 })
 
@@ -1349,6 +1370,12 @@ describe('time a game sat open, unplayed (ADR 003)', () => {
     await patchEntry(db, me, entry, { idle: 0 })
     expect(await readStoreHours(db, me)).toEqual([])
     expect(await minutes()).toBe(STEAM)
+  })
+
+  it('offers a private one, unless its account hides those from itself (spec 11.1)', async () => {
+    await updateEntry(db, me, entry, { private: true })
+    expect(await readStoreHours(db, me)).toHaveLength(1)
+    expect(await readStoreHours(db, me, { hidePrivate: true })).toEqual([])
   })
 
   it('offers none archived and none of another library', async () => {

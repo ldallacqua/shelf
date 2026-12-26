@@ -19,6 +19,8 @@ export type SignedIn = {
   name: string
   image?: string
   shelfPublic: boolean
+  /** Whether its private games are hidden from it too (spec 11.1): its own files then have none. */
+  hidePrivate?: boolean
   /** How many of its games wait for a status (spec 4.5), for the header's count; unknown until said. */
   waiting?: number
 }
@@ -35,6 +37,8 @@ const CHECKING: AccountState = { status: 'checking' }
 
 let state: AccountState | undefined
 let asking: Promise<void> | undefined
+/** How many times this visit changed whether private games are hidden (`useOwnView`). */
+let ownView = 0
 const listeners = new Set<() => void>()
 
 const set = (next: AccountState) => {
@@ -53,6 +57,7 @@ type Answer =
       name: string
       image?: string
       shelfPublic: boolean
+      hidePrivate?: boolean
       waiting?: number
     }
   | { signedIn: false }
@@ -67,19 +72,9 @@ const ask = () => {
   return asking
 }
 
-const signedIn = ({
-  handle,
-  name,
-  image,
-  shelfPublic,
-  waiting,
-}: Omit<SignedIn, 'status'>): SignedIn => ({
+const signedIn = (account: Omit<SignedIn, 'status'>): SignedIn => ({
+  ...account,
   status: 'signed-in',
-  handle,
-  name,
-  shelfPublic,
-  ...(image ? { image } : {}),
-  ...(waiting === undefined ? {} : { waiting }),
 })
 
 const current = (): AccountState => {
@@ -116,9 +111,27 @@ export const signedInAccount = (): SignedIn | undefined => {
   return now.status === 'signed-in' ? now : undefined
 }
 
-/** After the account page saved a change: the new name, handle or visibility, everywhere at once. */
-export const accountChanged = (next: Omit<SignedIn, 'status'>) =>
-  set(signedIn({ waiting: state?.status === 'signed-in' ? state.waiting : undefined, ...next }))
+/**
+ * After the account page saved a change: the new name, handle, visibility or view of its private
+ * games, everywhere at once.
+ */
+export const accountChanged = (next: Omit<SignedIn, 'status'>) => {
+  const before = state?.status === 'signed-in' ? state : undefined
+  if (before && Boolean(before.hidePrivate) !== Boolean(next.hidePrivate)) ownView += 1
+  set(signedIn({ waiting: before?.waiting, ...next }))
+}
+
+/**
+ * A key for what is drawn from one's own library: another once this visit changes whether private
+ * games are hidden. The router keeps the pages one has left as they stood; with this as its key,
+ * such a page starts again rather than show a game that is now hidden while it reads the new file.
+ */
+export const useOwnView = (): number =>
+  useSyncExternalStore(
+    subscribe,
+    () => ownView,
+    () => 0,
+  )
 
 /**
  * After games were placed, or the library changed under them: how many wait now, for the

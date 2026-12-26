@@ -79,6 +79,13 @@ export const handOverList = (handOver: Omit<HandedOver, 'id'>): void => {
   changed()
 }
 
+/** Forgets the last hand-over: the library it carries is no longer what its account asks to see. */
+export const forgetHandedOver = (): void => {
+  if (!handed) return
+  handed = undefined
+  changed()
+}
+
 /** The page says which shelf it is on. Nothing changes if it says what is already known. */
 export const knowShelf = (next: KnownShelf): void => {
   if (
