@@ -297,9 +297,10 @@ merge. Its jobs run side by side:
 | --- | --- | --- |
 | What changed | Reads the files the change touches | Always |
 | Checks | Format, lint, types, translations, unit and component tests | Always |
-| Build, budgets and Lighthouse | The sample database, a production build served with the IGDB test doubles, the JavaScript budgets, Lighthouse (mobile profile, the processor slowed 4 times on a runner of benchmark 3500 and in proportion on others, see `scripts/lib/budgets.ts`) | Unless only `docs/` or Markdown files changed |
-| Storybook | The Storybook build | Unless only `docs/` or Markdown files changed |
+| Build, budgets and Lighthouse | The sample database, a production build served with the IGDB test doubles, the JavaScript budgets, Lighthouse (mobile profile, the processor slowed 4 times on a runner of benchmark 3500 and in proportion on others, see `scripts/lib/budgets.ts`) | Unless only `docs/`, `desktop/`, `steam-plugin/` or Markdown files changed |
+| Storybook | The Storybook build | Unless only `docs/`, `desktop/`, `steam-plugin/` or Markdown files changed |
 | Desktop | The desktop app's Rust tests and those of its installer's window, on Windows | When `desktop/` changed |
+| Steam plugin | The plugin's types, its package and its browser suite, with npm, on Linux and Windows; the package is offered as a download | When `steam-plugin/` changed |
 | Gate | Passes when every job above passed or was skipped | Always: the one check `main`'s protection names |
 
 A change to the workflow or its actions runs every job. Not in CI: the browser tests (above),

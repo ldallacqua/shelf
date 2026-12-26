@@ -264,5 +264,7 @@ export default defineConfig([
     // Shelf for Windows' build, and the schemas tauri-build writes (ADR 005).
     'desktop/target/**',
     'desktop/gen/**',
+    // The Steam plugin: a project of its own, with its own checks (steam-plugin/AGENTS.md).
+    'steam-plugin/**',
   ]),
 ])

@@ -11,6 +11,8 @@ name: CI
 #                 budgets, Lighthouse (mobile profile)
 #   Storybook     the Storybook build
 #   Desktop       the desktop app's Rust tests, on Windows
+#   Steam plugin  the plugin's types, package and browser suite, on Linux and
+#                 Windows: a project of its own, with npm
 #   Gate          passes when every job above passed or was skipped; the one
 #                 check main's protection names
 #
@@ -21,7 +23,8 @@ name: CI
 #   - A change to docs/ or to Markdown files alone skips Build and Storybook:
 #     nothing they check changed. Checks still runs (the format check reads
 #     Markdown, and two unit tests read docs/spec.md).
-#   - Desktop runs only when desktop/ changed.
+#   - Desktop runs only when desktop/ changed, and Steam plugin only when
+#     steam-plugin/ did; neither folder is part of what Build and Storybook check.
 #   - A change to this workflow or its actions runs every job.
 #   - pnpm verify's Linux pass in Docker held browser tests only, and this
 #     runner is Linux already. The 3D frame time needs a graphics card.
@@ -70,6 +73,7 @@ jobs:
     outputs:
       app: ${{ steps.diff.outputs.app }}
       desktop: ${{ steps.diff.outputs.desktop }}
+      steam: ${{ steps.diff.outputs.steam }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -90,15 +94,19 @@ jobs:
           if [ "$files" = ALL ] || grep -q '^\.github/' <<< "$files"; then
             app=true
             desktop=true
+            steam=true
           else
             app=false
             desktop=false
-            grep -qvE '^(docs|desktop)/|^[^/]+\.md$' <<< "$files" && app=true
+            steam=false
+            grep -qvE '^(docs|desktop|steam-plugin)/|^[^/]+\.md$' <<< "$files" && app=true
             grep -q '^desktop/' <<< "$files" && desktop=true
+            grep -q '^steam-plugin/' <<< "$files" && steam=true
           fi
           echo "app=$app" >> "$GITHUB_OUTPUT"
           echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
-          printf 'Changed:\n%s\n\nBuild and Storybook: %s. Desktop: %s.\n' "$files" "$app" "$desktop"
+          echo "steam=$steam" >> "$GITHUB_OUTPUT"
+          printf 'Changed:\n%s\n\nBuild and Storybook: %s. Desktop: %s. Steam plugin: %s.\n' "$files" "$app" "$desktop" "$steam"
 
   checks:
     name: Checks
@@ -193,6 +201,40 @@ jobs:
       - name: The tests of the installer's window
         run: cargo test --manifest-path desktop/installer/plugin/Cargo.toml --lib --locked
 
+  steam-plugin:
+    name: Steam plugin (${{ matrix.os }})
+    needs: changes
+    if: ${{ needs.changes.outputs.steam == 'true' }}
+    # Its own npm project: nothing here reads the site's packages.
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: steam-plugin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: steam-plugin/.node-version
+          cache: npm
+          cache-dependency-path: steam-plugin/package-lock.json
+      - run: npm ci
+      - name: Chromium
+        run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium --only-shell
+      - name: Types, the package and the browser suite
+        run: npm run verify
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: save-state-steam
+          path: steam-plugin/dist/*.star
+          if-no-files-found: error
+          retention-days: 7
+
   browsers:
     name: Browser tests · ${{ matrix.browser }}
     needs: changes
@@ -237,7 +279,7 @@ jobs:
     # instead of leaving it unreported. A cancelled run (replaced by a newer
     # push) reports nothing; the newer run does.
     if: ${{ !cancelled() && !inputs.screenshots }}
-    needs: [changes, checks, build, storybook, desktop, browsers]
+    needs: [changes, checks, build, storybook, desktop, steam-plugin, browsers]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

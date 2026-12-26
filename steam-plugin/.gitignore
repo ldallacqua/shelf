@@ -1,0 +1,11 @@
+node_modules/
+.millennium/
+dist/
+test/out/
+frontend/*.generated.ts
+# written by starlight on npm ci
+webkit/tsconfig.json
+.env
+.env.*
+*.log
+.millennium/lsp/

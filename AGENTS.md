@@ -75,7 +75,8 @@ request into `main` runs `.github/workflows/ci.yml`, and `main` is protected, so
 request merges only once its **Gate** check passes, and nothing reaches `main` any other
 way, the owner's account included. CI runs format, lint, types, translations, unit and
 component tests, the build, the JavaScript budgets, Lighthouse and the Storybook build, and
-the desktop app's Rust tests when `desktop/` changed; a change to docs alone skips the build
+the desktop app's Rust tests when `desktop/` changed, and the Steam plugin's own checks when
+`steam-plugin/` did; a change to docs alone skips the build
 ([what runs, and why](docs/testing.md#continuous-integration)). The repository is public,
 so its minutes are free. A build step is done when its pull request merges through the gate.
 While working, run what helps: the tests for what you are changing, a type check, `pnpm check`.
@@ -171,6 +172,7 @@ drizzle/        Database migrations, as SQL. Generated; reviewed; never edited a
 e2e/            Browser tests and reference screenshots
 scripts/        Seeds, checks and measurements
 desktop/        Save State for Windows, a Tauri program in Rust (ADR 005): it opens the hosted site
+steam-plugin/   Save State for Steam, a Millennium plugin (ADR 012): its own project, with npm and its own AGENTS.md
 ```
 
 Lint enforces these imports, and that three.js is imported only inside
