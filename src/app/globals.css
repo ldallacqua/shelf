@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* The Steam plugin draws inside Steam, with its own CSS: no class of its is the site's. */
+@source not '../../steam-plugin';
 
 @import '../ui/tokens/reset.css';
 @import '../ui/tokens/palette.css';

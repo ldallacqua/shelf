@@ -15,6 +15,9 @@ next-env.d.ts
 # written by pnpm landing:demo
 src/features/landing/demo-library.json
 
+# the Steam plugin: a project of its own, with its own style
+steam-plugin/
+
 # hand-formatted documents: their wide tables read better unpadded
 docs/
 design/
