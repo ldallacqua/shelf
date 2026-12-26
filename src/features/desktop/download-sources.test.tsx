@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -31,12 +31,26 @@ const SOURCE: Source = {
   leftOut: 5,
 }
 
+/** A promise the test settles when it likes. */
+function later<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes
+    reject = no
+  })
+  return { promise, resolve, reject }
+}
+
 let kept: Source[]
 let refuse: string | undefined
 let picked: Source | null
 let going: { done: number; total: number } | null
 let tooOld: boolean
 let ended: { read: number; failed: number; stopped: boolean }
+let arrived: { done: number; total: number | null; window: boolean } | null
+/** Holds what is being read until the test lets it go, with what it found or why not. */
+let held: ReturnType<typeof later<Source>> | undefined
 const WINDOW = 'Save State is reading a source. If this asks you something, answer here.'
 
 const app = vi.fn(async (command: string, args?: Record<string, unknown>) => {
@@ -44,6 +58,11 @@ const app = vi.fn(async (command: string, args?: Record<string, unknown>) => {
   if (command === 'download_sources') return kept
   if (command === 'downloads_now') return []
   if (command === 'real_debrid_account') return { state: 'out' }
+  if (command === 'reading_source' || command === 'stop_reading_source') {
+    if (tooOld) throw 'not allowed'
+    return command === 'reading_source' ? arrived : undefined
+  }
+  if (held && (command === 'add_source' || command === 'read_source_again')) return held.promise
   if (command === 'add_source') return { ...SOURCE, url: args?.url }
   if (command === 'read_source_again') return { ...SOURCE, items: 4 }
   if (command === 'reading_all_sources') {
@@ -61,6 +80,8 @@ beforeEach(() => {
   picked = null
   going = null
   tooOld = false
+  arrived = null
+  held = undefined
   ended = { read: 1, failed: 0, stopped: false }
   app.mockClear()
   setBridgeForTests(app)
@@ -77,7 +98,10 @@ describe('download sources', () => {
     renderWithIntl(<DownloadSources />)
     expect(await screen.findByText('No sources yet.')).toBeInTheDocument()
     expect(field()).toHaveAccessibleDescription(/can’t check where its links lead/)
-    expect(screen.getByRole('button', { name: 'Add source' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add source' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
   })
 
   it('adds what was pasted, says nothing was downloaded, and clears the field', async () => {
@@ -172,7 +196,8 @@ describe('download sources', () => {
   it.each([
     [{ read: 3, failed: 2, stopped: false }, 'Read 3. 2 failed: their cards say why.'],
     [{ read: 1, failed: 1, stopped: false }, 'Read 1. 1 failed: its card says why.'],
-    [{ read: 2, failed: 0, stopped: true }, 'Read 2. You closed the window, so the rest stay'],
+    [{ read: 0, failed: 0, stopped: true }, 'None read. You stopped, so the rest stay'],
+    [{ read: 2, failed: 0, stopped: true }, 'Read 2. You stopped, so the rest stay'],
   ])('says how it ended: %o', async (how, words) => {
     kept = [SOURCE]
     ended = how
@@ -187,8 +212,194 @@ describe('download sources', () => {
     going = { done: 2, total: 12 }
     renderWithIntl(<DownloadSources />)
     const button = await screen.findByRole('button', { name: 'Reading 3 of 12…' })
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: 'Read again' })).toBeDisabled()
+    going = null
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByText(/^Stopped\. The rest stay/)).toBeInTheDocument()
+    expect(app).toHaveBeenCalledWith('stop_reading_source', {})
+  })
+
+  describe('with an address that is slow', () => {
+    const startAdding = async () => {
+      held = later()
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderWithIntl(<DownloadSources />)
+      await screen.findByRole('button', { name: 'From a saved file' })
+      await user.type(field(), SOURCE.url)
+      await user.click(screen.getByRole('button', { name: 'Add source' }))
+      return user
+    }
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('says after a while that it goes on, and how much is here', async () => {
+      await startAdding()
+      expect(screen.queryByText(/Still reading/)).not.toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('Reading…')
+      await pass(5100)
+      expect(screen.getByRole('status')).toHaveTextContent('Still reading. Some addresses')
+
+      arrived = { done: 470_710, total: null, window: false }
+      await pass(1100)
+      expect(screen.getByText(/still sending its list: 460 kB so far/)).toBeInTheDocument()
+      arrived = { done: 1_048_576, total: 3_779_412, window: false }
+      await pass(1100)
+      expect(screen.getByText(/list: 1 MB of 3\.6 MB so far/)).toBeInTheDocument()
+      // Read out once, and not at each number.
+      expect(screen.getByRole('status')).toHaveTextContent('Still reading. Some addresses')
+
+      held?.resolve(SOURCE)
+      expect(await screen.findByRole('heading', { name: SOURCE.name })).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(/^Added Made-up source/)
+    })
+
+    it('gives the page back at once on Cancel, keeping the address', async () => {
+      const user = await startAdding()
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(app).toHaveBeenCalledWith('stop_reading_source', {})
+      expect(await screen.findByText('Stopped. Nothing was added.')).toBeInTheDocument()
+      expect(field()).toHaveValue(SOURCE.url)
+      expect(field()).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Add source' })).toBeEnabled()
+
+      // The app's own word that it stopped comes after, and says nothing new.
+      held?.reject('closed')
+      await pass(100)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('says an app that can’t stop may still finish, and shows it when it does', async () => {
+      tooOld = true
+      const user = await startAdding()
+      await pass(6000)
+      expect(screen.getByRole('status')).toHaveTextContent('Still reading. Some addresses')
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(await screen.findByText(/may still finish by itself/)).toBeInTheDocument()
+
+      kept = [SOURCE]
+      held?.resolve(SOURCE)
+      expect(await screen.findByRole('heading', { name: SOURCE.name })).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(/^Added Made-up source/)
+      expect(field()).toHaveValue('')
+    })
+
+    it('says why, when an app that can’t stop fails after all', async () => {
+      tooOld = true
+      const user = await startAdding()
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      await screen.findByText(/may still finish by itself/)
+      held?.reject('refused')
+      expect(await screen.findByRole('alert')).toHaveTextContent(/answered without the file/)
+      expect(screen.queryByText(/may still finish/)).not.toBeInTheDocument()
+      expect(field()).toBeInvalid()
+    })
+
+    it('ends the wait for an address asked for twice, when the first one arrives', async () => {
+      tooOld = true
+      const user = await startAdding()
+      const first = held
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      await pass(600)
+      held = later()
+      await user.click(screen.getByRole('button', { name: 'Add source' }))
+      kept = [SOURCE]
+      first?.resolve(SOURCE)
+      expect(await screen.findByRole('heading', { name: SOURCE.name })).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(/^Added Made-up source/)
+      expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
+
+      held.reject('duplicate')
+      await pass(100)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(field()).toBeValid()
+    })
+
+    it('takes a second press on Cancel for the same one, and not for what is there next', async () => {
+      const user = await startAdding()
+      await user.dblClick(screen.getByRole('button', { name: 'Cancel' }))
+      await user.click(screen.getByRole('button', { name: 'From a saved file' }))
+      await user.type(field(), '{Enter}')
+      expect(app).not.toHaveBeenCalledWith('add_source_file', expect.anything())
+      expect(app.mock.calls.filter(([command]) => command === 'add_source')).toHaveLength(1)
+      await pass(600)
+      await user.click(screen.getByRole('button', { name: 'From a saved file' }))
+      expect(app).toHaveBeenCalledWith('add_source_file', expect.anything())
+    })
+
+    it('takes a press right after Cancel for what it is on, anywhere but where Cancel stood', async () => {
+      const user = await startAdding()
+      const cancel = screen.getByRole('button', { name: 'Cancel' })
+      vi.spyOn(cancel, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 80, 40))
+      await user.click(cancel)
+      const file = screen.getByRole('button', { name: 'From a saved file' })
+      await user.pointer({
+        keys: '[MouseLeft]',
+        target: file,
+        coords: { clientX: 120, clientY: 110 },
+      })
+      expect(app).not.toHaveBeenCalledWith('add_source_file', expect.anything())
+      await user.pointer({
+        keys: '[MouseLeft]',
+        target: file,
+        coords: { clientX: 300, clientY: 110 },
+      })
+      expect(app).toHaveBeenCalledWith('add_source_file', expect.anything())
+    })
+
+    it('says where the answer is awaited, when a window has it', async () => {
+      arrived = { done: 0, total: null, window: true }
+      await startAdding()
+      await pass(5100)
+      expect(screen.getByRole('status')).toHaveTextContent(/A window is open for this address/)
+    })
+
+    it('says it of a Read all too, and never how much of one source is here', async () => {
+      kept = [SOURCE]
+      going = { done: 0, total: 1 }
+      arrived = { done: 470_710, total: null, window: false }
+      renderWithIntl(<DownloadSources />)
+      await screen.findByRole('button', { name: 'Reading 1 of 1…' })
+      await pass(6100)
+      expect(screen.getByRole('status')).toHaveTextContent(/^Still reading/)
+      expect(screen.queryByText(/so far/)).not.toBeInTheDocument()
+      arrived = { done: 0, total: null, window: true }
+      await pass(1100)
+      expect(screen.getByRole('status')).toHaveTextContent(/A window is open/)
+    })
+
+    it('stops reading one again, whose card is as it was', async () => {
+      kept = [SOURCE]
+      held = later()
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderWithIntl(<DownloadSources />)
+      await user.click(await screen.findByRole('button', { name: 'Read again' }))
+      await pass(5100)
+      const card = screen.getByRole('heading', { name: SOURCE.name }).closest('article')!
+      expect(within(card).getByText(/Still reading/)).toBeInTheDocument()
+      await user.click(within(card).getByRole('button', { name: 'Cancel' }))
+      expect(within(card).getByRole('button', { name: 'Read again' })).toHaveFocus()
+      expect(within(card).getByRole('button', { name: 'Remove' })).toBeEnabled()
+      expect(within(card).queryByText(/Still reading/)).not.toBeInTheDocument()
+    })
+  })
+
+  it('has no Cancel for Windows’ picker, which has its own', async () => {
+    const user = userEvent.setup()
+    renderWithIntl(<DownloadSources />)
+    const button = await screen.findByRole('button', { name: 'From a saved file' })
+    const open = later<null>()
+    app.mockReturnValueOnce(open.promise as never)
+    await user.click(button)
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
+    open.resolve(null)
+    await waitFor(() => expect(button).toBeEnabled())
   })
 
   it('doesn’t offer it on an app too old to do it', async () => {
@@ -226,7 +437,7 @@ describe('download sources', () => {
     renderWithIntl(<DownloadSources />)
     await user.click(await screen.findByRole('button', { name: 'From a saved file' }))
     expect(screen.getByText('No sources yet.')).toBeInTheDocument()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

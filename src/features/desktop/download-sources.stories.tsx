@@ -117,6 +117,60 @@ export const Adding: Story = {
   args: { address: 'https://files.example.invalid/source.json', adding: true },
 }
 
+/** Past five seconds the page says the reading goes on, first without a size: an app of before has none. */
+export const StillReading: Story = {
+  args: { ...Adding.args, list: [source()], slow: {} },
+}
+
+export const SlowWithASize: Story = {
+  args: {
+    ...Adding.args,
+    list: [source()],
+    slow: { arrived: { done: 470_710, total: null, window: false } },
+  },
+}
+
+export const SlowOfASize: Story = {
+  args: {
+    ...Adding.args,
+    list: [source()],
+    slow: { arrived: { done: 470_710, total: 3_779_412, window: false } },
+  },
+}
+
+/** Its address only answers a browser, and the window it opened may be waiting for the person. */
+export const AWindowIsOpen: Story = {
+  args: {
+    ...Adding.args,
+    list: [source()],
+    slow: { arrived: { done: 0, total: null, window: true } },
+  },
+}
+
+/** An app that can't stop a reading may still finish it, and the page says so. */
+export const StoppedWaiting: Story = {
+  args: {
+    address: 'https://files.example.invalid/source.json',
+    list: [source()],
+    said: {
+      tone: 'done',
+      text: 'You stopped waiting. Save State may still finish by itself, and this page shows it if it does.',
+    },
+  },
+}
+
+export const ReadingOneAgainSlowly: Story = {
+  args: {
+    list: [source(), source({ id: 'two', name: 'Another made-up source' })],
+    reading: 'one',
+    slow: { arrived: { done: 470_710, total: 3_779_412, window: false } },
+  },
+}
+
+export const ReadingAllSlowly: Story = {
+  args: { ...ReadingAllOfThem.args, canStopAll: true, slow: {} },
+}
+
 export const Added: Story = {
   args: {
     list: [source()],

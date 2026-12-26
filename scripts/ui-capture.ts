@@ -222,6 +222,62 @@ const updateScenes: Scene[] = [
   { name: 'failed', answers: { ...WAITING_UPDATE, install_update: null }, act: restart },
 ]
 
+/** A source the faked app reads for ever, past the moment the page says it is slow. */
+const MADE_UP_SOURCE = {
+  id: 'one',
+  name: 'Made-up source',
+  url: 'https://files.example.invalid/source.json',
+  file: null,
+  trouble: null,
+  addedAt: Date.now() - 48 * 3_600_000,
+  readAt: Date.now() - 3 * 3_600_000,
+  items: 1240,
+  magnets: 1180,
+  web: 310,
+  leftOut: 0,
+}
+const readForEver = (page: Page) =>
+  page.evaluate(() => {
+    type Invoke = (command: string) => Promise<unknown>
+    const { core } = (window as unknown as { __TAURI__: { core: { invoke: Invoke } } }).__TAURI__
+    const answer = core.invoke
+    core.invoke = (command) =>
+      ['add_source', 'read_source_again'].includes(command)
+        ? new Promise(() => undefined)
+        : answer(command)
+  })
+const isSlow = (page: Page) =>
+  page.getByText(/still sending its list|ainda está enviando a lista/).waitFor()
+const addSlowly = async (page: Page) => {
+  await readForEver(page)
+  await fill(page, 'source', 'https://slow.example.invalid/source.json')
+  await page.getByRole('button', { name: /^(Add source|Adicionar fonte)$/ }).click()
+  await isSlow(page)
+}
+const sourceScenes: Scene[] = [
+  { name: 'rest' },
+  { name: 'slow', act: addSlowly },
+  {
+    name: 'stopped',
+    act: async (page) => {
+      await addSlowly(page)
+      await page.getByRole('button', { name: /^(Cancel|Cancelar)$/ }).click()
+      await page.getByText(/^(Stopped\.|Leitura interrompida\.)/).waitFor()
+    },
+  },
+  {
+    name: 'slow-again',
+    act: async (page) => {
+      await readForEver(page)
+      await page
+        .getByRole('button', { name: /^(Read again|Ler de novo)$/ })
+        .first()
+        .click()
+      await isSlow(page)
+    },
+  },
+]
+
 /** Every screen the review knows, by the name docs/ui-review.md gives it. */
 const screens: Screen[] = [
   { name: 'home', path: '' },
@@ -477,6 +533,20 @@ const screens: Screen[] = [
   { name: 'downloads', path: '/downloads' },
   { name: 'welcome', path: '/welcome', app: true },
   { name: 'updates', path: '/settings/app', who: 'owner', app: true, scenes: updateScenes },
+  {
+    name: 'sources',
+    path: '/settings/download-sources',
+    who: 'owner',
+    app: true,
+    answers: {
+      download_sources: [MADE_UP_SOURCE, { ...MADE_UP_SOURCE, id: 'two', name: 'Another one' }],
+      downloads_now: [],
+      reading_all_sources: null,
+      reading_source: { done: 470_710, total: 3_779_412, window: false },
+      stop_reading_source: null,
+    },
+    scenes: sourceScenes,
+  },
   { name: 'consent', path: '/consent' },
   { name: 'privacy', path: '/privacy' },
   { name: 'terms', path: '/terms' },
