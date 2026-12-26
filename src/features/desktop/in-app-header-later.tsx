@@ -5,15 +5,18 @@ import { type ReactNode, useEffect, useState } from 'react'
 import type * as InAppHeaderModule from './in-app-header'
 import { inDesktopApp } from './tauri'
 
-type InAppHeaderFile = typeof InAppHeaderModule
+export type InAppHeaderFile = typeof InAppHeaderModule
 
 /**
  * What the header draws in Shelf for Windows alone, once it is here; nothing anywhere else. The code
  * and words are fetched only there (ADR 007, decision 4), as one file. Fetched by hand, as every
  * visitor's header carries this file, and `next/dynamic` would have the landing page pay for what it
- * never draws.
+ * never draws. Asked for as the header is drawn, so what the account's menu says is normally there the
+ * first time it opens. `draw` must be the same function every time.
  */
-function useInApp(draw: (file: InAppHeaderFile) => ReactNode | Promise<ReactNode>): ReactNode {
+export function useInApp(
+  draw: (file: InAppHeaderFile) => ReactNode | Promise<ReactNode>,
+): ReactNode {
   const [drawn, setDrawn] = useState<ReactNode>()
   useEffect(() => {
     // What can't be fetched or answered is not drawn, and the header is as it is in a browser.
@@ -23,7 +26,6 @@ function useInApp(draw: (file: InAppHeaderFile) => ReactNode | Promise<ReactNode
 }
 
 const header = ({ default: Fetched }: InAppHeaderFile) => <Fetched />
-const version = ({ appVersion }: InAppHeaderFile) => appVersion()
 
 /**
  * Where the saves go when it needs the person, an update ready to go in, and the way to the
@@ -38,11 +40,3 @@ export function InAppHeader() {
     </div>
   ) : null
 }
-
-/**
- * The installed version, as the account's menu says it. Asked for as the header is drawn and not as
- * the menu opens, so it is normally there the first time. The menu draws the line around it: with the
- * line in the fetched file, the menu's own code split a file every page shares and put over 1 KB on
- * each.
- */
-export const useAppVersion = (): ReactNode => useInApp(version)

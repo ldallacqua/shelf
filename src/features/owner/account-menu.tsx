@@ -3,7 +3,7 @@
 import { LibraryBigIcon, LogOutIcon, SettingsIcon, UserRoundIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
-import { useAppVersion } from '@/features/desktop/in-app-header-later'
+import { type InAppHeaderFile, useInApp } from '@/features/desktop/in-app-header-later'
 import { libraryHref } from '@/features/library/shelf-address'
 import { Link, useRouter } from '@/i18n/navigation'
 import { Button } from '@/ui/button'
@@ -23,6 +23,10 @@ import { afterSignOut, signOut, useAccount } from './account'
 /** The menu's button's place, as a ghost: plain, as `Ghost` would put its module in every page's script. */
 const GHOST = 'ghost size-10 flex-none rounded-control pointer-coarse:size-11'
 
+/** The installed version's line, drawn with this menu's own parts. */
+const version = (file: InAppHeaderFile) =>
+  file.appVersion({ Item: DropdownMenuItem, Separator: DropdownMenuSeparator })
+
 /**
  * The header's right end (ADR 004). Signed in: a menu with one's own shelf,
  * the account page and the way out. A visitor: the ways in, which fold into
@@ -37,7 +41,7 @@ export function AccountMenu() {
   const library = useTranslations('Library')
   const account = useAccount()
   const router = useRouter()
-  const appVersion = useAppVersion()
+  const appVersion = useInApp(version)
 
   if (account.status === 'checking') {
     return <span className={GHOST} />
@@ -96,18 +100,7 @@ export function AccountMenu() {
           <LogOutIcon aria-hidden="true" />
           {t('signOut')}
         </DropdownMenuItem>
-        {/* Last, so that coming late it moves nothing above it; a link, as arrow keys pass over plain text. */}
-        {appVersion ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              asChild
-              className="text-muted tabular-nums data-[highlighted]:text-text"
-            >
-              <Link href="/settings/app">{appVersion}</Link>
-            </DropdownMenuItem>
-          </>
-        ) : null}
+        {appVersion}
       </DropdownMenuContent>
     </DropdownMenu>
   )
