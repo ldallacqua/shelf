@@ -1,24 +1,28 @@
 /**
  * pnpm desktop:release
  *
- * Publishes Shelf for Windows' version that `desktop/tauri.conf.json` names
+ * Publishes Save State for Windows' version that `desktop/tauri.conf.json` names
  * as a release of this repository (ADR 005, section 9): builds the installer,
  * signed with the key in `.env.local`, writes `latest.json` (what the
  * installed apps read to learn there is an update), and creates the release
  * `desktop-v{version}` with the installer, its signature and `latest.json`.
  * Every installed app finds it at its next start.
  *
+ * The build names the installer after the product, with a space, which GitHub would turn into a dot:
+ * it is published under `installerFile`'s name instead, which `/api/desktop/windows` accepts. The
+ * signature covers the file's bytes and version, not its name.
+ *
  * From a clean `main` that is what GitHub has, only, and never twice for one
  * version: raise the version (`tauri.conf.json` and `Cargo.toml`) in a pull
  * request first. Run by hand; nothing on GitHub's side starts it.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+import { installerFile, installerIn, REPOSITORY } from '../src/domain/desktop/release.ts'
 import { rustEnv } from './lib/rust-env.ts'
 
-const REPOSITORY = 'ldallacqua/shelf'
 const KEYS = ['TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD'] as const
 /**
  * Shelf's registrations with OneDrive and Google Drive (ADR 008, phase 5), built into the app: a build
@@ -95,30 +99,28 @@ const built = spawnSync(
 if (built.status !== 0) process.exit(built.status ?? 1)
 
 const folder = 'desktop/target/release/bundle/nsis'
-const installer = `${productName}_${version}_x64-setup.exe`
+const bundled = `${productName}_${version}_x64-setup.exe`
+const installer = installerFile(version)
+for (const end of ['', '.sig'])
+  copyFileSync(join(folder, bundled + end), join(folder, installer + end))
 const signature = readFileSync(join(folder, `${installer}.sig`), 'utf8').trim()
 // The apps take only an update whose signature names its version (`requireSignedVersion`).
 if (!Buffer.from(signature, 'base64').toString('utf8').includes(`\tversion:${version}`))
   stop(`The signature does not name version ${version}: every installed app would refuse it.`)
-const latest = join(folder, 'latest.json')
-writeFileSync(
-  latest,
-  `${JSON.stringify(
-    {
-      version,
-      notes: `${productName} ${version}`,
-      pub_date: new Date().toISOString(),
-      platforms: {
-        'windows-x86_64': {
-          signature,
-          url: `https://github.com/${REPOSITORY}/releases/download/${tag}/${installer}`,
-        },
-      },
+const description = {
+  version,
+  notes: `${productName} ${version}`,
+  pub_date: new Date().toISOString(),
+  platforms: {
+    'windows-x86_64': {
+      signature,
+      url: `https://github.com/${REPOSITORY}/releases/download/${tag}/${installer}`,
     },
-    null,
-    2,
-  )}\n`,
-)
+  },
+}
+if (!installerIn(description)) stop(`/api/desktop/windows would refuse ${installer}.`)
+const latest = join(folder, 'latest.json')
+writeFileSync(latest, `${JSON.stringify(description, null, 2)}\n`)
 
 console.log(`Publishing ${tag}…`)
 run('gh', [

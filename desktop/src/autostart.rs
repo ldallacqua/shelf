@@ -1,14 +1,15 @@
 //! Starting with Windows, in the tray (ADR 005, section 12), so a game opened from Steam counts
-//! without opening Shelf first. On from the first start of a version that counts, and the
+//! without opening Save State first. On from the first start of a version that counts, and the
 //! tray's menu turns it off. The uninstaller removes the same value. A development build never
 //! writes to the registry.
 
 use std::fs;
 use std::path::Path;
 
-/// The value under Windows' Run key, as the installer's template names it.
+/// The value under Windows' Run key, as the installer's template names it: the product's name. It
+/// was "Shelf" until 0.19.0, and the installer that brings the new name moves it (ADR 011).
 #[cfg(windows)]
-const VALUE: &str = "Shelf";
+const VALUE: &str = "Save State";
 #[cfg(windows)]
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 /// What a start from Windows passes: no window, only the tray.
