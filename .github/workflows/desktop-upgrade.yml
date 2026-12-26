@@ -14,6 +14,7 @@ on:
       - desktop/installer/**
       - desktop/tauri.conf.json
       - desktop/src/autostart.rs
+      - desktop/src/quit.rs
       - desktop/src/updates.rs
       - .github/workflows/desktop-upgrade.yml
   workflow_dispatch:
@@ -44,10 +45,14 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: desktop
+          workspaces: |
+            desktop
+            desktop/installer/plugin
           shared-key: desktop-upgrade
       - name: This branch's installer, as a version newer than any
         run: |
+          # The installer's window is a plugin of NSIS's, which is a 32-bit program.
+          rustup target add i686-pc-windows-msvc
           New-Item -ItemType Directory files | Out-Null
           '{ "version": "0.99.0" }' | Set-Content "$env:RUNNER_TEMP\new.json"
           Push-Location desktop
@@ -110,6 +115,8 @@ jobs:
           - folder-called-shelf
           - updates-itself
           - first-install
+          - tries-again
+          - without-webview2
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

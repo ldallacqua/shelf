@@ -1,5 +1,6 @@
-# Proves what the installer does with an app still installed as Shelf, its name until 0.19.0 (ADR
-# 011): one app after, called Save State, with everything the person had. Installs, runs and removes
+# Proves the installer: with an app still installed as Shelf, its name until 0.19.0 (ADR 011), one
+# app after, called Save State, with everything the person had; and its window, whose buttons this
+# presses as Narrator would (ADR 005, section 10). Installs, runs and removes
 # the app under its real names, so it runs only on GitHub's computers (.github/workflows/
 # desktop-upgrade.yml), never on anyone's own.
 #
@@ -54,6 +55,30 @@ function Invoke-Installer([string] $File, [string] $Line = '') {
   if (-not $process.WaitForExit(120000)) { $process.Kill(); throw "$File did not end in two minutes" }
   Assert-That "$(Split-Path $File -Leaf) $Line ends well" ($process.ExitCode -eq 0) $process.ExitCode
 }
+# The installer's window, found and pressed through UI Automation: `Id` is the plugin's name for the
+# button (plugin/src/view.rs), and `Says` what the person reads on it.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$Automation = [System.Windows.Automation.AutomationElement]
+function Find-Element($Under, [string] $Scope, $Property, [string] $Value) {
+  $Under.FindFirst($Scope, (New-Object System.Windows.Automation.PropertyCondition($Property, $Value)))
+}
+function Push-Button([string] $Id, [string] $Says, [int] $Seconds = 60) {
+  $script:button = $null
+  Wait-Until "the installer's window offers '$Says'" $Seconds {
+    $window = Find-Element $Automation::RootElement 'Children' $Automation::ClassNameProperty 'SaveStateSetup'
+    if ($window) { $script:button = Find-Element $window 'Descendants' $Automation::AutomationIdProperty $Id }
+    $script:button -and $script:button.Current.Name -eq $Says
+  } | Out-Null
+  if (-not $script:button) { return }
+  $script:button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+# Run by hand: the person presses, and the installer ends once the app's window is there.
+function Invoke-ByHand([string] $File, [string] $Id, [string] $Says) {
+  $process = Start-Process $File -PassThru
+  Push-Button $Id $Says
+  if (-not $process.WaitForExit(120000)) { $process.Kill(); throw "$File did not end in two minutes" }
+  Assert-That "$(Split-Path $File -Leaf), by '$Says', ends well" ($process.ExitCode -eq 0) $process.ExitCode
+}
 # No page of production, and no newer release of GitHub's, is ever read: the app is offline here.
 function Set-Offline {
   $names = 'savestate.gg', 'www.savestate.gg', 'shelf-ldallacqua.vercel.app', 'github.com'
@@ -62,17 +87,20 @@ function Set-Offline {
 }
 
 # Each scenario: the installer the person had, where it was put, what they changed, and how the
-# new one arrives (`updater`: as the app's updater runs it; `hand`; `self`: the app does it all).
+# new one arrives (`updater`: as the app's updater runs it; `hand`: by the window's button; `again`:
+# by hand, where it can't write at first; `self`: the app does it all).
 $custom = 'C:\Games\Meus jogos'
 $sibling = 'C:\Games\Shelf'
 $plan = switch ($Scenario) {
   'updated-0.18.0' { @{ Old = 'Shelf_0.18.0_x64-setup.exe'; How = 'updater' } }
   'updated-0.19.0-choices' { @{ Old = 'Shelf_0.19.0_x64-setup.exe'; How = 'updater'; AutostartOff = $true; NoDesktop = $true } }
-  'by-hand-0.19.0' { @{ Old = 'Shelf_0.19.0_x64-setup.exe'; How = 'hand'; DisabledInWindows = $true; Pin = $true } }
+  'by-hand-0.19.0' { @{ Old = 'Shelf_0.19.0_x64-setup.exe'; How = 'hand'; Says = 'Update'; DisabledInWindows = $true; Pin = $true } }
   'own-folder' { @{ Old = 'Shelf_0.19.0_x64-setup.exe'; How = 'updater'; Folder = $custom; Goes = $custom } }
   'folder-called-shelf' { @{ Old = 'Shelf_0.19.0_x64-setup.exe'; How = 'updater'; Folder = $sibling; Goes = 'C:\Games\Save State' } }
   'updates-itself' { @{ Old = 'old-test.exe'; How = 'self' } }
-  'first-install' { @{ How = 'hand' } }
+  'first-install' { @{ How = 'hand'; Says = 'Install' } }
+  'tries-again' { @{ How = 'again' } }
+  'without-webview2' { @{ How = 'hand'; Says = 'Install'; NoWebView = $true } }
   default { throw "No scenario called $Scenario" }
 }
 $oldFolder = $plan.Folder ?? "$env:LOCALAPPDATA\Shelf"
@@ -120,10 +148,32 @@ if ($plan.Old) {
   }
 }
 
+if ($plan.NoWebView) {
+  # Nothing says it is here, which is how the installer knows: Microsoft's own installer runs again.
+  $edge = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+  Assert-That 'WebView2 was here' ([bool](Get-Value $edge 'pv'))
+  Remove-ItemProperty $edge 'pv'
+}
+
 Write-Host "Save State arrives: $($plan.How)"
 switch ($plan.How) {
-  'updater' { Invoke-Installer $new '/P /R /UPDATE /ARGS' }
-  'hand' { Invoke-Installer $new }
+  'updater' { Invoke-Installer $new '/P /R /UPDATE /ARGS --background' }
+  'hand' { Invoke-ByHand $new 'Main' $plan.Says }
+  'again' {
+    # Something holds the program's file, as an antivirus might.
+    New-Item -ItemType Directory -Force $newFolder | Out-Null
+    $held = [IO.File]::Open($newProgram, 'Create', 'ReadWrite', 'None')
+    $first = Start-Process $new -PassThru
+    Push-Button 'Main' 'Install'
+    Wait-Until 'the installer says it could not' 60 {
+      $window = Find-Element $Automation::RootElement 'Children' $Automation::ClassNameProperty 'SaveStateSetup'
+      $window -and (Find-Element $window 'Descendants' $Automation::AutomationIdProperty 'Title')
+    } | Out-Null
+    Assert-That 'nothing is half installed' (-not (Test-Path "$Uninstall\$Name"))
+    $held.Close()
+    Push-Button 'Again' 'Try again'
+    if (-not $first.WaitForExit(60000)) { throw 'the first installer did not give its place' }
+  }
 }
 Wait-Until 'Save State is open' 120 { (Get-App $Name).Count -gt 0 } | Out-Null
 # By hand and as the updater names it; Edge's own `setup.exe` may be running here too.
@@ -134,6 +184,7 @@ if (-not (Wait-Until 'the installer has ended' 60 { (Get-Installer).Count -eq 0 
 Start-Sleep 5 # What the app writes of itself at its first start.
 
 $app = Get-App $Name | Select-Object -First 1
+Assert-That 'its window is there, updated from the tray or not' ($app.MainWindowHandle -ne 0) $app.MainWindowHandle
 Assert-That 'the app open is the new one' ($app.Path -eq $newProgram) $app.Path
 Assert-That 'no Shelf is running' ((Get-App $Former.Program).Count -eq 0)
 Assert-That 'one entry among the installed apps' (-not (Test-Path "$Uninstall\Shelf") -and (Test-Path "$Uninstall\$Name")) ((Get-ChildItem $Uninstall).PSChildName -join ', ')
@@ -175,10 +226,16 @@ if ($plan.Old) {
 
 # The same version again, by hand: still one of each.
 Write-Host 'Save State is installed again'
-Invoke-Installer $new
+Invoke-ByHand $new 'Link' 'Reinstall'
 Assert-That 'still one entry' (@((Get-ChildItem $Uninstall).PSChildName | Where-Object { $_ -in 'Shelf', $Name }).Count -eq 1)
 Assert-That 'still in the same folder' (Test-Path -LiteralPath $newProgram)
 Wait-Until 'Save State is open again' 60 { (Get-App $Name).Count -gt 0 } | Out-Null
+
+# And opened, with nothing installed.
+$before = (Get-Item -LiteralPath $newProgram).LastWriteTime
+Invoke-ByHand $new 'Main' 'Open Save State'
+Assert-That 'opening it leaves its files alone' ((Get-Item -LiteralPath $newProgram).LastWriteTime -eq $before)
+Assert-That 'one Save State is open' ((Get-App $Name).Count -eq 1) (Get-App $Name).Count
 
 Write-Host 'Save State is uninstalled'
 # Run in place (`_?=`), so this waits for it; then it can't delete itself, as it does on a person's computer.

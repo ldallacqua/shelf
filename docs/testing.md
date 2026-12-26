@@ -299,7 +299,7 @@ merge. Its jobs run side by side:
 | Checks | Format, lint, types, translations, unit and component tests | Always |
 | Build, budgets and Lighthouse | The sample database, a production build served with the IGDB test doubles, the JavaScript budgets, Lighthouse (mobile profile, the processor slowed 4 times on a runner of benchmark 3500 and in proportion on others, see `scripts/lib/budgets.ts`) | Unless only `docs/` or Markdown files changed |
 | Storybook | The Storybook build | Unless only `docs/` or Markdown files changed |
-| Desktop | The desktop app's Rust tests, on Windows | When `desktop/` changed |
+| Desktop | The desktop app's Rust tests and those of its installer's window, on Windows | When `desktop/` changed |
 | Gate | Passes when every job above passed or was skipped | Always: the one check `main`'s protection names |
 
 A change to the workflow or its actions runs every job. Not in CI: the browser tests (above),
@@ -310,7 +310,7 @@ repository is public, so Actions minutes are free.
 
 `.github/workflows/desktop-upgrade.yml` runs beside it, and is not part of the gate: when the desktop
 app's installer changes, it installs the app as people have it, under its former name too, on GitHub's
-own Windows computers, brings this branch's installer to it, and checks that one app is left with
+own Windows computers, brings this branch's installer to it, pressing its window's buttons through UI Automation, and checks that one app is left with
 everything the person had ([the desktop guide, step 6](desktop.md#step-6-updates-and-the-installer-in-one-step)).
 
 By hand (Actions → CI → Run workflow, or `gh workflow run ci.yml --ref <branch>`): the jobs

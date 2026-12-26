@@ -44,3 +44,35 @@ describe.each([
     expect(on('--accent', '--wall')).toBeGreaterThanOrEqual(3)
   })
 })
+
+/**
+ * The installer's window is drawn by a plugin that knows nothing of the site (ADR 005, section 10),
+ * always in the dark theme.
+ */
+describe("the installer's colors", () => {
+  const rust = readFileSync(join(process.cwd(), 'desktop/installer/plugin/src/shelf.rs'), 'utf8')
+  const site = readColorway('violet', 'dark')
+  const installer = new Map(
+    [...rust.matchAll(/^pub const (\w+): Color = rgb\(0x([\da-f]{6})\);/gm)].map(
+      ([, name = '', value = '']) => [`--${name.toLowerCase().replaceAll('_', '-')}`, `#${value}`],
+    ),
+  )
+  // Windows' own red behind its close button, no token of the site's.
+  const own = ['--window-close']
+
+  it('are the site’s', () => {
+    expect(installer.size).toBe(11)
+    for (const [name, value] of installer)
+      if (!own.includes(name)) expect(value, name).toBe(site.get(name))
+  })
+
+  it('can be read', () => {
+    const on = (front: string, back: string) =>
+      contrast(installer.get(front)!, installer.get(back)!)
+    expect(on('--text', '--surface')).toBeGreaterThanOrEqual(4.5)
+    expect(on('--text-muted', '--wall')).toBeGreaterThanOrEqual(4.5)
+    expect(on('--on-accent', '--accent')).toBeGreaterThanOrEqual(4.5)
+    expect(on('--accent', '--wall')).toBeGreaterThanOrEqual(3)
+    expect(on('--line-strong', '--wall')).toBeGreaterThanOrEqual(3)
+  })
+})

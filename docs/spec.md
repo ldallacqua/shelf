@@ -1935,8 +1935,12 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
   only games ready to play" does: a file chosen and still there, or a Steam app installed here.
   It is this computer's choice and stays until pressed again. Counts, filters and sorting work
   on what it leaves; with nothing ready, the shelf says so and offers to show every game.
-- **Installing** asks nothing: a small window with Save State's mark shows while it installs, then
-  Save State opens.
+- **Installing** is one window with one button (25 Dec 2026, the owner: "queria um instalador muito bonito
+  estilo o Hydra 5.0"): a shelf of games in the dark, whose light runs along it as the install goes. **Install**
+  (Instalar) names the folder, which a quiet link changes; then Save State opens in the window's place. Over an older
+  version it offers **Update** (Atualizar), over the same one **Open Save State** (Abrir o Save State) with
+  **Reinstall** (Reinstalar), and it never replaces a newer one. What fails is said in a sentence, with **Try
+  again** (Tentar de novo). An update shows the same window, already at work.
 - **The first start** (25 Dec 2026, a design pass on installing and starting). Signed out, the app opens on
   its **welcome**, never on the landing page, which is about getting the app: the mark on its lit shelf,
   "Welcome to Save State", **Create your shelf** (Crie sua estante) and **Sign in** (Entrar), a line
@@ -1975,12 +1979,13 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
   installed, in every view, with counts to match.
 - Signed out, the app opens on the welcome and the landing page never shows, but for the exception above;
   signing out leads there.
-- The installer opens Save State without a click, and a newer release shows Update in the header and is
+- One press in the installer opens Save State, with no splash between them, and a newer release shows Update in the header and is
   installed only once I press it, there, in Settings or in the tray.
 
 The first start is based on: Overwolf's guidelines for a first start (a brief welcome, what the app gives shown
 first) and elementary's guide on first launch (no setup wizard). Playnite's first start, a wizard of Next, Next
-before the library, is what the owner had turned down for the installer.
+before the library, is what the owner had turned down for the installer, which has one screen and one
+button. The installer's look is based on Hydra 5.0's and on the owner's own app Sentinela's.
 
 ---
 

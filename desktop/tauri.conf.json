@@ -5,7 +5,11 @@
   "version": "0.19.1",
   "identifier": "com.ldallacqua.shelf",
   "build": {
-    "frontendDist": "splash"
+    "frontendDist": "splash",
+    "beforeBundleCommand": {
+      "script": "cargo build --release --locked --target i686-pc-windows-msvc --target-dir target",
+      "cwd": "installer/plugin"
+    }
   },
   "app": {
     "windows": [],
@@ -27,6 +31,7 @@
         "languages": ["English", "PortugueseBR"],
         "displayLanguageSelector": false,
         "template": "installer/installer.nsi",
+        "installerHooks": "installer/hooks.nsh",
         "installerIcon": "icons/icon.ico"
       },
       "webviewInstallMode": {
