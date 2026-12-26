@@ -594,14 +594,27 @@ export const readShelfScore = async (
  * Every game's keywords, by its slug, with the names of the keywords used:
  * the second file. Keywords are many (thousands across a library), so the
  * library file leaves them out and this is fetched the first time a
- * filter asks for one.
+ * filter asks for one. It holds the games `readLibrary` does: none archived
+ * (spec 7.4), and a private one only when `mine`, for its own account (spec 11.1).
  */
-export const readKeywords = async (db: Executor, libraryId: string): Promise<GameKeywords> => {
+export const readKeywords = async (
+  db: Executor,
+  libraryId: string,
+  { mine = false }: { mine?: boolean } = {},
+): Promise<GameKeywords> => {
   const rows = await db
     .select({ slug: games.slug, keywords: games.keywords })
     .from(entryVersions)
+    .innerJoin(entries, eq(entries.id, entryVersions.entryId))
     .innerJoin(games, eq(games.id, entryVersions.gameId))
-    .where(and(eq(entryVersions.relation, 'primary'), eq(entryVersions.userId, libraryId)))
+    .where(
+      and(
+        eq(entryVersions.relation, 'primary'),
+        eq(entryVersions.userId, libraryId),
+        isNull(entries.archivedAt),
+        ...(mine ? [] : [eq(entries.isPrivate, false)]),
+      ),
+    )
   const used = new Set(rows.flatMap((row) => row.keywords))
   const names =
     used.size === 0
