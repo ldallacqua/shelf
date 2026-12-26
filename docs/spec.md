@@ -875,7 +875,9 @@ research.
 - **Remembered on this device,** per account (`shelf:duel:{handle}`): the statuses, the games
   chosen and the duel under way or just won, so a reload, a look at a game's page or Back returns
   to it. A game taken off the shelf meanwhile ends the duel, saying so, with the others still
-  chosen.
+  chosen. It says nothing while this device hides adult games ([3.13](#313-hiding-adult-games)) or
+  the account its private ones (11.1): the game may be one of those, and a game hidden during its
+  duel leaves it at once the same way.
 - **Its words come with its page** (`messages/duel/`), not with every page's HTML, as the admin
   page's do. Built ahead as its heading and ghosts; a visitor is asked to sign in. A shelf with
   nothing to choose from says what goes there and leads to the shelf, or, when its games only wait

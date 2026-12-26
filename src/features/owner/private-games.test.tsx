@@ -103,7 +103,7 @@ describe('PrivateGames', () => {
     const toggle = screen.getByRole('switch', { name: LABEL })
     expect(toggle).toBeChecked()
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Not saved to your account yet. It will be retried.',
+      'Not saved to your account yet. We’ll keep trying.',
     )
 
     // Not saved either: the press still waits.

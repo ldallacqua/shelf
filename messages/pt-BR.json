@@ -2154,7 +2154,7 @@
       },
       "steamPlugin": {
         "title": "Save State for Steam",
-        "body": "Se você conectar o plugin Save State for Steam, o Save State guarda o nome daquele computador, quando você o conectou e quando ele foi usado pela última vez, e só você vê isso. O plugin lê e muda as notas dos seus jogos. Se você permitir os jogos privados também, ele lê quais jogos são privados e quando você apertou Esconder agora pela última vez, e envia os números na Steam dos jogos que você esconde lá, que o Save State torna privados e guarda até você apagar a sua conta, inclusive os que não estão na sua estante. Ele não lê nem muda mais nada. A chave dele fica naquele computador: o Save State guarda só uma forma embaralhada dela, que não pode ser transformada de volta. Desconectar o computador apaga o nome, as datas e a chave dele, e 90 dias sem uso também. Para evitar abusos, ele também guarda por cerca de um dia o endereço de internet que pede um código."
+        "body": "Se você conectar o plugin Save State for Steam, o Save State guarda o nome daquele computador, quando você o conectou e quando ele foi usado pela última vez, e só você vê isso. O plugin lê e muda as notas dos seus jogos. Se você permitir os jogos privados também, ele lê quais jogos são privados e quando você usou o botão “Esconder agora” pela última vez, e envia os números de identificação, na Steam, dos jogos que você esconde lá, que o Save State torna privados e guarda até você apagar a sua conta, inclusive os que não estão na sua estante. Ele não lê nem muda mais nada. A chave dele fica naquele computador: o Save State guarda só uma forma embaralhada dela, que não pode ser transformada de volta. Desconectar o computador apaga o nome, as datas e a chave dele, e 90 dias sem uso também. Para evitar abusos, ele também guarda por cerca de um dia o endereço de internet que pede um código."
       },
       "nintendo": {
         "title": "Nintendo",
@@ -2509,7 +2509,7 @@
       "change": "Mudar essas notas",
       "readPrivate": "Ver quais dos seus jogos são privados",
       "changePrivate": "Tornar jogos privados",
-      "hearHide": "Saber quando você aperta Esconder agora",
+      "hearHide": "Saber quando você usa o botão “Esconder agora”",
       "onlyPrivate": "Nada além disso: ele não pode tornar um jogo público. Continua conectado até você desconectar ou até passarem 90 dias sem uso.",
       "only": "Nada além disso. Ele continua conectado até você desconectar ou até passarem 90 dias sem uso.",
       "signedInAs": "Você entrou como {name}.",

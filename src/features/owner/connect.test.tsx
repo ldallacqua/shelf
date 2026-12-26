@@ -79,7 +79,7 @@ describe('connecting Steam', () => {
       'Change those scores',
       'See which of your games are private',
       'Make games private',
-      'Be told when you press Hide now',
+      'Be told when you press “Hide now”',
     ])
     expect(screen.getByText(/it can’t make a game public/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Allow' }))

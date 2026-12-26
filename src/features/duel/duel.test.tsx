@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_CONTENDERS } from '@/domain/duel/bracket'
 import { testGame } from '@/domain/library/testing'
 import type { Library } from '@/domain/library/library'
+import { adultPreference, writePreference } from '@/features/library/preferences'
 import type { AccountState } from '@/features/owner/account'
 import { renderWithIntl } from '@/test/render'
 
@@ -231,8 +232,11 @@ describe('choosing the games', () => {
 })
 
 describe('a duel', () => {
-  async function inDuel(games = ['Celeste', 'Hades', 'Inside', 'Tunic']) {
-    const view = open()
+  async function inDuel(
+    games = ['Celeste', 'Hades', 'Inside', 'Tunic'],
+    library: Library = sampleLibrary,
+  ) {
+    const view = open(library)
     await screen.findByRole('list', { name: 'Games to choose from' })
     for (const title of games) await toggle(title)
     await start()
@@ -379,6 +383,38 @@ describe('a duel', () => {
     const gone = sampleLibrary.games.filter((game) => game.title !== 'Inside')
     open({ ...sampleLibrary, games: gone }, as)
     expect(await screen.findByText(/A game in your last duel left your shelf/)).toBeInTheDocument()
+    expect(screen.getAllByText('3 games · 2 duels').length).toBeGreaterThan(0)
+  })
+
+  it('says nothing of it when the account hides its private games: it may be one', async () => {
+    const { unmount, as } = await inDuel()
+    unmount()
+    const gone = sampleLibrary.games.filter((game) => game.title !== 'Inside')
+    renderWithIntl(
+      <SignedInDuel
+        handle={as}
+        hidesPrivate
+        read={async () => ({ ...sampleLibrary, games: gone })}
+        play={play}
+      />,
+    )
+    expect((await screen.findAllByText('3 games · 2 duels')).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/left your shelf/)).not.toBeInTheDocument()
+  })
+
+  it('drops an adult game the moment adult games are hidden, and says nothing of it', async () => {
+    const adult = sampleLibrary.games.map((game) =>
+      game.title === 'Inside' ? { ...game, adult: true as const } : game,
+    )
+    await inDuel(undefined, { ...sampleLibrary, games: adult })
+    expect(document.body).toHaveTextContent('Inside')
+    act(() => writePreference(adultPreference, 'hidden'))
+    expect(document.body).not.toHaveTextContent('Inside')
+    expect(screen.getAllByText('3 games · 2 duels').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/left your shelf/)).not.toBeInTheDocument()
+    // Shown again, the duel stays over and nothing tells why.
+    act(() => writePreference(adultPreference, 'shown'))
+    expect(screen.queryByText(/left your shelf/)).not.toBeInTheDocument()
     expect(screen.getAllByText('3 games · 2 duels').length).toBeGreaterThan(0)
   })
 })
