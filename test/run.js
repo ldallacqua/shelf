@@ -14,7 +14,7 @@ const SHOTS = [
   { mode: 'visual', ready: menuOpen },
   { mode: 'conflict', ready: menuOpen },
   { mode: 'context', ready: '.ss-ctx-label', element: '.h-context' },
-  ...['settings-fresh', 'settings', 'settings-problems', 'settings-copy-failed', 'settings-unpatched'].map((mode) => ({ mode, ready: settingsReady, element: '.h-settings' })),
+  ...['settings-fresh', 'settings', 'settings-problems', 'settings-copy-failed', 'settings-unpatched', 'settings-steam-hidden', 'settings-steam-hidden-waiting', 'settings-steam-hidden-failed', 'settings-steam-hidden-stuck'].map((mode) => ({ mode, ready: settingsReady, element: '.h-settings' })),
 ];
 
 async function verifyEnglish(browser) {
@@ -32,7 +32,7 @@ async function verifyEnglish(browser) {
     await page.locator(settingsReady).waitFor();
     assert.deepEqual(await page.locator('[data-field-label]').allTextContents(), [
       'Exclusive status', 'Move to PLAYING on launch', 'Pause idle games',
-      'Status collections', 'Export game list', 'Game list images', 'Hide adult games', 'Also hide private games', 'Hide when Steam starts', 'Diagnostics',
+      'Status collections', 'Export game list', 'Game list images', 'Hide adult games', 'Also hide private games', 'Hide on other devices', 'Hide when Steam starts', 'Diagnostics',
     ]);
     const privateCard = page.locator('[data-field]').filter({ has: page.getByText('Also hide private games', { exact: true }) });
     assert.match(await privateCard.textContent(), /in the Library only, games you marked as private in Steam. .* Manage → Mark as Private.Show 2 games$/);
@@ -89,10 +89,10 @@ async function verifyEnglish(browser) {
   console.log('PASS  English settings, picker, context menu, private diagnostics, and fallback');
 }
 
-/** Steam abrindo com "esconder ao abrir a Steam" ligado (com o backend agindo e sem ele), e com o
- *  arquivo de notas ilegível. */
+/** Steam abrindo com "esconder ao abrir a Steam" ligado (com o backend agindo e sem ele), com o
+ *  arquivo de notas ilegível, sem os patches e com os jogos também em Ocultos. */
 async function verifyStartHidden(browser) {
-  for (const mode of ['start-hidden', 'start-hidden-no-backend', 'scores-locked', 'patches-missing', 'patches-esm']) {
+  for (const mode of ['start-hidden', 'start-hidden-no-backend', 'scores-locked', 'patches-missing', 'patches-esm', 'steam-hidden']) {
     const page = await browser.newPage({ viewport: { width: 1180, height: 800 } });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error));
