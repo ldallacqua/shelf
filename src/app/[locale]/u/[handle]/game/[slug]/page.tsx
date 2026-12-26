@@ -40,7 +40,8 @@ export async function generateMetadata({
   const page = library?.public ? await getGamePage(library.id, slug) : undefined
   if (!page) {
     const t = await getTranslations('Game')
-    return { title: t('metaNotFound'), robots: { index: false, follow: false } }
+    // It may be the reader's own private game: only the page learns which, and titles itself.
+    return { title: t('metaUnknown'), robots: { index: false, follow: false } }
   }
   const { game, facts } = page
   return {

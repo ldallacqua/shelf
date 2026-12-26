@@ -682,6 +682,7 @@
   },
   "Game": {
     "metaNotFound": "Game not found",
+    "metaUnknown": "Game",
     "backToLibrary": "Library",
     "notFound": "There is no game at this address.",
     "notFoundBody": "It may have been taken off the shelf, or the address may be mistyped.",

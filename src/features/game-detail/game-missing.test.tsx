@@ -49,7 +49,18 @@ describe('a game the public shelf has no page for', () => {
     page()
     expect(screen.queryByText(/Your game/)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /library|shelf/i })).toBeInTheDocument()
+    expect(document.title).toBe('Game not found · Save State')
   })
+
+  it.each(['checking', 'signed-in'] as const)(
+    'is not called missing while %s may own it',
+    (status) => {
+      account.status = status
+      document.title = 'Game · Save State'
+      page()
+      expect(document.title).toBe('Game · Save State')
+    },
+  )
 
   it('is shown to its own account, from its own files', () => {
     account.status = 'signed-in'
