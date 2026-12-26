@@ -2533,7 +2533,7 @@
   "SteamComputers": {
     "title": "Save State for Steam",
     "intro": "A plugin inside Steam that keeps your scores the same there and here. It is separate from the Steam link above, which brings in your games.",
-    "empty": "No PC connected. Connecting arrives with the plugin’s next version, in its settings in Steam.",
+    "empty": "No PC connected. Install the plugin, then connect from its settings in Steam.",
     "get": "Get Save State for Steam",
     "loading": "Loading your PCs…",
     "unread": "Couldn’t load your PCs.",

@@ -87,7 +87,7 @@ export const landingCoverage: Record<string, Coverage> = {
   },
   '4.8': {
     title: 'Scores in Steam',
-    left: 'Its half in Steam is not released: shown here once the plugin that syncs is.',
+    left: 'Waits for hidden games and statuses to sync too, to be drawn once as one part: issue #260.',
   },
   '5': { title: 'Filters', shown: ['how'] },
   '5.1': { title: 'What can be filtered', shown: ['how'] },

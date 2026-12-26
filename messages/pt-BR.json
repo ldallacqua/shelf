@@ -2533,7 +2533,7 @@
   "SteamComputers": {
     "title": "Save State for Steam",
     "intro": "Um plugin dentro da Steam que mantém as suas notas iguais lá e aqui. Ele é separado da conexão com a Steam acima, que traz os seus jogos.",
-    "empty": "Nenhum PC conectado. A conexão chega na próxima versão do plugin, nas configurações dele, na Steam.",
+    "empty": "Nenhum PC conectado. Instale o plugin e conecte pelas configurações dele, na Steam.",
     "get": "Baixar o Save State for Steam",
     "loading": "Carregando os seus PCs…",
     "unread": "Não deu para carregar os seus PCs.",
