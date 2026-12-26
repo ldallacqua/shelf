@@ -44,6 +44,8 @@ export const routing = defineRouting({
     // Where Save State for Windows opens for someone not signed in (spec 7.7).
     '/welcome': '/welcome',
     '/consent': '/consent',
+    // Connecting Save State for Steam to one's account (ADR 013).
+    '/connect': '/connect',
     // What Shelf keeps, and how to remove it: Steam's terms ask for one (ADR 003).
     '/privacy': '/privacy',
     // The terms for using Shelf, beside it: Google asks for both before it publishes an app.

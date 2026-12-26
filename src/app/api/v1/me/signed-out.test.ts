@@ -21,6 +21,9 @@ import { GET as myDevices } from './devices/route'
 import { GET as myPlayable } from './play/route'
 import { GET as me, PATCH as changeMe } from './route'
 import { GET as myShelves } from './shelves/route'
+import { GET as lookAtCode, POST as answerCode } from './steam/codes/[code]/route'
+import { DELETE as disconnectSteam } from './steam/computers/[id]/route'
+import { GET as mySteam } from './steam/computers/route'
 import { GET as myTags } from './tags/route'
 import { GET as myTally } from './tally/route'
 import { GET as myTrophyAchievements } from './trophies/achievements/route'
@@ -64,6 +67,7 @@ const post = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 const steamParams = { params: Promise.resolve({ source: 'steam' }) }
+const codeParams = { params: Promise.resolve({ code: 'BCDF-GHJK' }) }
 const nintendoParams = { params: Promise.resolve({ source: 'nintendo' }) }
 
 const reads: [string, () => Promise<Response>][] = [
@@ -100,6 +104,19 @@ const reads: [string, () => Promise<Response>][] = [
       nameDevice(asked('/api/v1/me/devices/x', { ...post({ name: 'Desktop' }), method: 'PUT' }), {
         params: Promise.resolve({ id: '00000000-0000-4000-a000-000000000000' }),
       }),
+  ],
+  ['its computers with Steam connected', () => mySteam()],
+  [
+    'disconnecting one',
+    () =>
+      disconnectSteam(asked('/api/v1/me/steam/computers/x', { method: 'DELETE' }), {
+        params: Promise.resolve({ id: '00000000-0000-4000-a000-000000000000' }),
+      }),
+  ],
+  ['a code from Steam', () => lookAtCode(asked('/api/v1/me/steam/codes/x'), codeParams)],
+  [
+    'the answer to one',
+    () => answerCode(asked('/api/v1/me/steam/codes/x', post({ allow: true })), codeParams),
   ],
   [
     'a sync step',

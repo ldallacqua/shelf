@@ -2151,6 +2151,10 @@
         "title": "Steam",
         "body": "If you link Steam, Save State keeps your Steam account’s id and name, and the games Steam lists for it, with the hours played, when each was last played, and what Steam’s store calls each one (a game, a demo, software). For those games, it keeps their achievements as Steam lists them, which of them you unlocked and when, and how many of Steam’s players unlocked each; their artwork is shown from Steam’s own servers. It reads them when you link Steam or press Sync now, and once a day while daily sync is on. Your Steam password never reaches it. Disconnecting Steam deletes what Steam listed; the games it put on your shelf stay, as your own, with their achievements as last read. Linking another Steam account deletes those."
       },
+      "steamPlugin": {
+        "title": "Save State for Steam",
+        "body": "If you connect the Save State for Steam plugin, Save State keeps the name of that computer, when you connected it and when it was last used, and only you are shown them. The plugin reads and changes the scores of your games, and nothing else. Its key stays on that computer: Save State keeps only a scrambled form of it, which cannot be turned back into it. Disconnecting the computer deletes all of this, and so do 90 days without use. To stop abuse, it also keeps for about a day the internet address that asks for a code."
+      },
       "nintendo": {
         "title": "Nintendo",
         "body": "If you link Nintendo, Save State keeps your Nintendo Account’s id and nickname, the games your Nintendo play history lists, with the hours played and when each was last played, and the sign-in Nintendo gives it to read them. That sign-in is kept sealed: what is in the database alone cannot be used. Nintendo’s page names it “Nintendo Store”, because Save State reads the history that app shows: when you link Nintendo or press Sync now, and once a day while daily sync is on. Your Nintendo password never reaches Save State. Disconnecting Nintendo deletes the sign-in and what Nintendo listed; the games it put on your shelf stay, as your own."
@@ -2479,5 +2483,69 @@
     "allow": "Allow",
     "deny": "Deny",
     "failed": "That did not work. Start again from the assistant."
+  },
+  "SteamConnect": {
+    "title": "Connect Save State for Steam",
+    "checking": "Checking the code…",
+    "signIn": {
+      "body": "Sign in to connect your PC. You’ll come back to this page.",
+      "button": "Sign in",
+      "noAccount": "No account yet? <link>Create one</link>, then press Open browser again in Steam."
+    },
+    "code": {
+      "label": "Code from Steam",
+      "hint": "8 letters, like BCDF-GHJK.",
+      "incomplete": "That doesn’t match. Check the 8 letters Steam shows.",
+      "continue": "Continue"
+    },
+    "ask": {
+      "title": "Connect the PC below to your account?",
+      "computer": "Name the PC gives",
+      "code": "Code",
+      "warning": "Allow only if you started this yourself, on your own PC, and Steam shows this same code. If someone sent you this link or this code, don’t allow it.",
+      "able": "It will be able to:",
+      "read": "Read your games’ scores",
+      "change": "Change those scores",
+      "only": "Nothing else. It stays connected until you disconnect it, or until 90 days pass without use.",
+      "signedInAs": "Signed in as {name}.",
+      "allow": "Allow",
+      "deny": "Don’t allow",
+      "connecting": "One moment…"
+    },
+    "allowed": {
+      "title": "PC connected",
+      "body": "Go back to Steam to finish. Nothing syncs until you confirm it there.",
+      "see": "See connected PCs"
+    },
+    "denied": {
+      "title": "Not connected",
+      "body": "That code no longer works. You can close this page."
+    },
+    "unknown": {
+      "title": "This code doesn’t work",
+      "body": "It may have expired or been used. In Steam, ask for a new code."
+    },
+    "unread": "Couldn’t check the code",
+    "tooMany": "Too many tries. In an hour, ask Steam for a new code.",
+    "failed": "That didn’t work. Check your connection and try again.",
+    "tryAgain": "Try again"
+  },
+  "SteamComputers": {
+    "title": "Save State for Steam",
+    "intro": "A plugin inside Steam that keeps your scores the same there and here. It is separate from the Steam link above, which brings in your games.",
+    "empty": "No PC connected. Connecting arrives with the plugin’s next version, in its settings in Steam.",
+    "get": "Get Save State for Steam",
+    "loading": "Loading your PCs…",
+    "unread": "Couldn’t load your PCs.",
+    "tryAgain": "Try again",
+    "connectedOn": "Connected on {date}",
+    "lastUsed": "Last used {when}",
+    "disconnect": "Disconnect",
+    "disconnectOne": "Disconnect {name}",
+    "ask": "Disconnect {name}?",
+    "askBody": "It stops syncing. Scores here and on that PC stay as they are.",
+    "keep": "Keep it",
+    "disconnected": "{name} disconnected.",
+    "failed": "Couldn’t disconnect. Try again."
   }
 }

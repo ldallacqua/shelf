@@ -349,6 +349,29 @@ report together.
 past an account's hourly share of IGDB: 600 searches, 100 matched lists, 300 games added),
 `not-kept` (503, on a deployment with no database), `igdb` (502).
 
+## Save State for Steam
+
+What the Steam plugin says to Save State ([ADR 013](adr/013-steam-plugin-account.md)). Connected, it sends its
+key as `Authorization: Bearer …`; without a good one, these answer 401 `not-connected`. The session cookie
+opens none of them. Scores are out of 100, by Steam app id; `null` is a game without one.
+
+| Request | What it does |
+| --- | --- |
+| `POST /steam/connect` | `{ "computer" }`, its name. Answers `{ "code", "secret", "expiresIn", "interval" }`: the code to allow at `/connect?code=`, the secret to collect the answer with, and seconds. Thirty an hour from one address. |
+| `POST /steam/connect/answer` | `{ "secret" }`. Answers `{ "state" }`: `waiting`, `refused`, `expired`, or `connected` with `key` and `account` (`name`, `handle`), once. |
+| `GET /steam/scores?since=` | `{ "version", "scores" }`, every game's score on each of its apps; `scores` is null when the library is still at version `since` |
+| `POST /steam/scores` | `{ "known", "changes": [{ "app", "was", "score" }] }`, up to 200, `known` being the version last read. A score is taken only if the game's is still `was`. Answers `scores` (what each of those games now has), `missing` (apps of no game in the library) and `version`, null when something else changed since `known`: read them all again. |
+| `DELETE /steam/connection` | The computer disconnects itself |
+
+And the site's own side of it, with the session:
+
+| Request | What it does |
+| --- | --- |
+| `GET /me/steam/codes/{code}` | Which computer asks with that code: `{ "code", "computer" }`. 404 when it is unknown, over or answered. |
+| `POST /me/steam/codes/{code}` | `{ "allow": true }` or `false`, once |
+| `GET /me/steam/computers` | The account's connected computers: `id`, `computer`, `connectedAt` and `lastUsedAt` (milliseconds) |
+| `DELETE /me/steam/computers/{id}` | Disconnects one, at once |
+
 ## MCP, for AI assistants
 
 Two endpoints, on the Model Context Protocol's 2026-07-28 revision and the 2025 one:

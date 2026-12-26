@@ -47,6 +47,7 @@ export const setupCoverage: Record<string, readonly SetupStep[] | string> = {
   '4.5': ['sort'],
   '4.6': ['play', 'bring', 'look', 'sort', 'ready'],
   '4.7': USE,
+  '4.8': 'Its half in Steam is not released: decided again once the plugin that syncs is.',
   '5': ['ready'],
   '5.1': USE,
   '5.2': USE,

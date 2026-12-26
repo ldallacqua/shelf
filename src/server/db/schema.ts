@@ -415,6 +415,48 @@ export const devices = sqliteTable(
   (table) => [primaryKey({ columns: [table.userId, table.id] })],
 )
 
+/**
+ * A computer whose Steam has Save State for Steam connected to an account (ADR 013). It may read
+ * and change the scores of that account's games, and nothing else. Its key is known to that
+ * computer alone: kept here only as its hash, and good until the row goes.
+ */
+export const steamConnections = sqliteTable(
+  'steam_connections',
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The computer's own name, as it gave it when it asked. Only ever shown to its account. */
+    computer: text().notNull(),
+    keyHash: text().notNull().unique(),
+    createdAt: integer().notNull(),
+    lastUsedAt: integer().notNull(),
+  },
+  (table) => [index('steam_connections_user').on(table.userId)],
+)
+
+/** A computer asking to be connected, for the ten minutes its code is good for. */
+export const steamConnectRequests = sqliteTable(
+  'steam_connect_requests',
+  {
+    id: text().primaryKey(),
+    /** The short code Steam shows and the site asks about, without its dash. */
+    code: text().notNull().unique(),
+    /** What the computer proves with that it was the one asking, as its hash. */
+    secretHash: text().notNull().unique(),
+    computer: text().notNull(),
+    /** Whoever answered, once someone has. */
+    userId: text().references(() => users.id, { onDelete: 'cascade' }),
+    allowed: integer({ mode: 'boolean' }),
+    expiresAt: integer().notNull(),
+  },
+  (table) => [
+    index('steam_connect_requests_user').on(table.userId),
+    index('steam_connect_requests_expires').on(table.expiresAt),
+  ],
+)
+
 /** A library's own words for its games. Two libraries may each have a "replay someday". */
 export const tags = sqliteTable(
   'tags',

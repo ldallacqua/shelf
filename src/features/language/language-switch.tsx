@@ -51,7 +51,8 @@ const hrefFor = (
   if (pathname === '/u/[handle]' || pathname === '/u/[handle]/trophies') {
     return handle ? { pathname, params: { handle }, query } : { pathname: '/', query }
   }
-  return { pathname, query }
+  // Any other page's address is its own. There are more of them than TypeScript checks one by one.
+  return { pathname, query } as Href
 }
 
 function SwitchLink({ pathname = '/', params = {}, query, menu, className }: SwitchLinkProps) {

@@ -1247,6 +1247,44 @@ export const setStatuses = async (
   })
 }
 
+/** A score given in Steam: the game, what it was there when last in step with here, and what it is now. */
+export type ScoreChange = { entryId: string; was: number | null; score: number | null }
+
+/**
+ * Scores given in Steam (ADR 013), in one write. Each is taken only if the game's score here is
+ * still what Steam last knew: changed here meanwhile, this library's stays. Answers with the
+ * library's version before and after, which are the same when nothing was taken.
+ */
+export const setScores = async (
+  db: Db,
+  libraryId: string,
+  changes: readonly ScoreChange[],
+  now = Date.now(),
+): Promise<{ before: number; after: number }> => {
+  for (const { score } of changes) checkMine({ rating: score })
+  return db.transaction(async (tx) => {
+    const before = await readVersion(tx, libraryId)
+    let taken = 0
+    for (const { entryId, was, score } of changes) {
+      if (was === score) continue
+      const done = await tx
+        .update(entries)
+        .set({ rating: score, updatedAt: now })
+        .where(
+          and(
+            eq(entries.id, entryId),
+            eq(entries.userId, libraryId),
+            was === null ? isNull(entries.rating) : eq(entries.rating, was),
+          ),
+        )
+        .returning({ id: entries.id })
+      taken += done.length
+    }
+    if (taken > 0) await bumpVersion(tx, libraryId)
+    return { before, after: taken > 0 ? before + 1 : before }
+  })
+}
+
 /** Folds another IGDB record into an entry: an edition, a port, a remaster. */
 export const addVersion = (
   db: Db,

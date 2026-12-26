@@ -20,6 +20,7 @@ import { HandleField, useHandleCheck } from './handle-field'
 import { PasswordField } from './password-field'
 import { PrivateGames, PrivateGamesGhost } from './private-games'
 import { Message, post, type Said } from './saving'
+import { SteamComputers, SteamComputersGhost } from './steam-computers'
 import { VisibilityChoice } from './visibility-choice'
 
 /** A setting of the account's: the same wherever I sign in. */
@@ -480,20 +481,28 @@ export function PrivacySettings() {
   )
 }
 
-/** Platforms: the stores and consoles the shelf syncs from (ADR 003). */
+/** Platforms: the stores and consoles the shelf syncs from (ADR 003), and Steam's plugin (ADR 013). */
 export function PlatformSettings() {
   const sync = useTranslations('Sync')
   return (
     <ForAccount
       from="/settings/platforms"
       ghost={
-        <SettingsSection title={sync('sectionTitle')} scope="account">
-          <Ghosts lines={1} className="max-w-xl" />
-          <PlatformCardGhosts />
-        </SettingsSection>
+        <>
+          <SettingsSection title={sync('sectionTitle')} scope="account">
+            <Ghosts lines={1} className="max-w-xl" />
+            <PlatformCardGhosts />
+          </SettingsSection>
+          <SteamComputersGhost />
+        </>
       }
     >
-      {(account) => <Platforms handle={account.handle} />}
+      {(account) => (
+        <>
+          <Platforms handle={account.handle} />
+          <SteamComputers />
+        </>
+      )}
     </ForAccount>
   )
 }

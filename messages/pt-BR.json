@@ -2151,6 +2151,10 @@
         "title": "Steam",
         "body": "Se você conectar a Steam, o Save State guarda o id e o nome da sua conta Steam e os jogos que a Steam lista para ela, com as horas jogadas, quando cada um foi jogado pela última vez e o que a loja da Steam diz que cada um é (um jogo, uma demo, um programa). Desses jogos, guarda as conquistas como a Steam as lista, quais você desbloqueou e quando, e quantos jogadores da Steam desbloquearam cada uma; as imagens delas são mostradas dos próprios servidores da Steam. Ele os lê quando você conecta a Steam ou aperta Sincronizar agora, e uma vez por dia enquanto a sincronização diária está ligada. Sua senha da Steam nunca chega a ele. Desconectar a Steam apaga o que ela listou; os jogos que ela pôs na sua estante ficam, como seus, com as conquistas como foram lidas por último. Conectar outra conta Steam apaga essas."
       },
+      "steamPlugin": {
+        "title": "Save State for Steam",
+        "body": "Se você conectar o plugin Save State for Steam, o Save State guarda o nome daquele computador, quando você o conectou e quando ele foi usado pela última vez, e só você vê isso. O plugin lê e muda as notas dos seus jogos, e nada mais. A chave dele fica naquele computador: o Save State guarda só uma forma embaralhada dela, que não pode ser transformada de volta. Desconectar o computador apaga tudo isso, e 90 dias sem uso também. Para evitar abusos, ele também guarda por cerca de um dia o endereço de internet que pede um código."
+      },
       "nintendo": {
         "title": "Nintendo",
         "body": "Se você conectar a Nintendo, o Save State guarda o id e o apelido da sua Conta Nintendo, os jogos que o seu histórico de jogo da Nintendo lista, com as horas jogadas e quando cada um foi jogado pela última vez, e o acesso que a Nintendo dá a ele para lê-los. Esse acesso fica selado: o que está no banco de dados, sozinho, não serve para nada. A página da Nintendo o chama de “Nintendo Store”, porque o Save State lê o histórico que esse app mostra: quando você conecta a Nintendo ou aperta Sincronizar agora, e uma vez por dia enquanto a sincronização diária está ligada. Sua senha da Nintendo nunca chega ao Save State. Desconectar a Nintendo apaga o acesso e o que ela listou; os jogos que ela pôs na sua estante ficam, como seus."
@@ -2475,9 +2479,73 @@
     "read": "Ler a biblioteca, inclusive suas anotações privadas.",
     "change": "Adicionar jogos e mudar o que é seu neles.",
     "stay": "Continuar conectado, se renovando sozinho, até você desconectá-lo.",
-    "signedInAs": "Conectado como {name}.",
+    "signedInAs": "Você entrou como {name}.",
     "allow": "Permitir",
     "deny": "Recusar",
     "failed": "Não deu certo. Comece de novo pelo assistente."
+  },
+  "SteamConnect": {
+    "title": "Conectar o Save State for Steam",
+    "checking": "Verificando o código…",
+    "signIn": {
+      "body": "Entre para conectar o seu PC. Depois você volta para esta página.",
+      "button": "Entrar",
+      "noAccount": "Ainda não tem conta? <link>Crie uma</link> e depois clique em Abrir o navegador de novo, na Steam."
+    },
+    "code": {
+      "label": "Código que aparece na Steam",
+      "hint": "8 letras, como BCDF-GHJK.",
+      "incomplete": "Não confere. Veja as 8 letras que a Steam mostra.",
+      "continue": "Continuar"
+    },
+    "ask": {
+      "title": "Conectar o PC abaixo à sua conta?",
+      "computer": "Nome informado pelo PC",
+      "code": "Código",
+      "warning": "Permita só se foi você quem começou, no seu PC, e a Steam mostra este mesmo código. Se alguém mandou este link ou este código para você, não permita.",
+      "able": "Ele vai poder:",
+      "read": "Ler as notas dos seus jogos",
+      "change": "Mudar essas notas",
+      "only": "Nada além disso. Ele continua conectado até você desconectar ou até passarem 90 dias sem uso.",
+      "signedInAs": "Você entrou como {name}.",
+      "allow": "Permitir",
+      "deny": "Não permitir",
+      "connecting": "Um momento…"
+    },
+    "allowed": {
+      "title": "PC conectado",
+      "body": "Volte para a Steam para terminar. Nada é sincronizado até você confirmar lá.",
+      "see": "Ver PCs conectados"
+    },
+    "denied": {
+      "title": "Não conectado",
+      "body": "Esse código não funciona mais. Você pode fechar esta página."
+    },
+    "unknown": {
+      "title": "Esse código não funciona",
+      "body": "Ele pode ter vencido ou já ter sido usado. Na Steam, peça um código novo."
+    },
+    "unread": "Não deu para verificar o código",
+    "tooMany": "Tentativas demais. Daqui a uma hora, peça um código novo na Steam.",
+    "failed": "Não deu certo. Confira a sua conexão e tente de novo.",
+    "tryAgain": "Tentar de novo"
+  },
+  "SteamComputers": {
+    "title": "Save State for Steam",
+    "intro": "Um plugin dentro da Steam que mantém as suas notas iguais lá e aqui. Ele é separado da conexão com a Steam acima, que traz os seus jogos.",
+    "empty": "Nenhum PC conectado. A conexão chega na próxima versão do plugin, nas configurações dele, na Steam.",
+    "get": "Baixar o Save State for Steam",
+    "loading": "Carregando os seus PCs…",
+    "unread": "Não deu para carregar os seus PCs.",
+    "tryAgain": "Tentar de novo",
+    "connectedOn": "Conectado em {date}",
+    "lastUsed": "Último uso {when}",
+    "disconnect": "Desconectar",
+    "disconnectOne": "Desconectar {name}",
+    "ask": "Desconectar {name}?",
+    "askBody": "Ele para de sincronizar. As notas daqui e as desse PC ficam como estão.",
+    "keep": "Manter",
+    "disconnected": "{name} desconectado.",
+    "failed": "Não deu para desconectar. Tente de novo."
   }
 }
