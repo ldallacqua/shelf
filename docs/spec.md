@@ -1370,7 +1370,7 @@ the source of truth. How: [ADR 013](adr/013-steam-plugin-account.md).
 
 - **Connecting.** The plugin shows a code and opens `/connect` with it. The page shows the computer's name and
   the code, warns to allow only what I started myself, and says what it will be able to do: read my games'
-  scores and change them; see which games are private, make games private, and be told of Hide now, when it asks
+  scores and change them; see which games are private or archived, make games private, and be told of Hide now, when it asks
   for that; and nothing else. A computer connected before private games came goes on with scores alone until I
   allow it again. Signed out, I sign in and come back to the same code. Without a
   code, or with one that is over, I type it.
@@ -1383,6 +1383,9 @@ the source of truth. How: [ADR 013](adr/013-steam-plugin-account.md).
   save state"). A game the plugin hides becomes private (11.1), and one that is private here is hidden there. The
   plugin never makes a game public: I do that on its page, and it stays public. A game not in my library comes in
   private when I add it.
+- **Archived here, in Steam's Hidden** (the owner, 26 Dec 2026). Steam has no archive, so a game archived here (7.4)
+  goes to Hidden there and stays: showing hidden games again does not bring it back, and one taken out of Hidden
+  is put back. Bringing it back here takes it out, unless I had hidden it in Steam myself.
 - **Hide now** (11.1), pressed in Steam or here, hides in both, and on every other computer when it next looks.
 - **Nothing before I say so.** The first sync shows, in Steam, how many scores go each way and how many games
   become private, and waits.

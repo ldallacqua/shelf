@@ -954,6 +954,7 @@ const readSteamClaims = async (db: Executor, libraryId: string, archived: boolea
         relation: entryVersions.relation,
         rating: entries.rating,
         isPrivate: entries.isPrivate,
+        archivedAt: entries.archivedAt,
         storeIds: games.storeIds,
       })
       .from(entryVersions)
@@ -1004,14 +1005,15 @@ export const readSteamScores = async (
 }
 
 /**
- * Every Steam app of a library's games, with the games it may be and whether any is private
- * (ADR 013). Unlike a score, an app two games claim alike is told for both: better one hidden too
- * many. Archived games count: one brought back is still private.
+ * Every Steam app of a library's games, with the games it may be, whether any is private and
+ * whether all are archived (ADR 013). Unlike a score, an app two games claim alike is told for
+ * both: better one hidden too many, but never archived while one of them is on the shelf. Archived
+ * games count as private too: one brought back still is.
  */
 export const readSteamPrivacy = async (
   db: Executor,
   libraryId: string,
-): Promise<Map<string, { entryIds: string[]; private: boolean }>> => {
+): Promise<Map<string, { entryIds: string[]; private: boolean; archived: boolean }>> => {
   const { held, claims } = await readSteamClaims(db, libraryId, true)
   return new Map(
     [...gamesOfApps(claims)].map(([app, entryIds]) => [
@@ -1019,6 +1021,7 @@ export const readSteamPrivacy = async (
       {
         entryIds: [...entryIds],
         private: [...entryIds].some((id) => held.get(id)?.isPrivate),
+        archived: [...entryIds].every((id) => (held.get(id)?.archivedAt ?? null) !== null),
       },
     ]),
   )

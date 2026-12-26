@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- **Sync with Save State** now covers private games. Games hidden here become private on savestate.gg, and private games there are hidden here, on every connected PC. The site asks you to allow it, and the first sync shows how many games will change and waits for your OK. A PC connected before this version keeps syncing scores alone until you allow it again.
+- The panic button now hides games on every connected device, and on savestate.gg. Showing them again holds only where you do it.
+- Games archived on Save State go to **Hidden** in Steam and stay there, even when you show hidden games again. Bringing one back on Save State takes it out, unless you had hidden it yourself.
+
 ## 0.3.0
 
 - Added **Sync scores with Save State**, off until you connect. Connect your savestate.gg account from the extension settings with a code you allow on the site, and scores stay the same in both places. The first sync shows how many scores will change and waits for your OK, and a copy of your scores is kept from before it. If a score changed in both, Save State’s stays. Without a connection to the site, scores are saved on this PC and sent later.

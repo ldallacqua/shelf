@@ -51,6 +51,11 @@ typed there would pass through code anyone can change. The account it reaches ho
     keeps when it was last pressed (`users.hidden_at`), by the site or by a computer. Whoever has not seen that
     moment yet hides, private and adult games alike, and remembers it. So a press reaches a computer turned on a
     day later, and showing them again is each place's own choice: nothing shows again by itself.
+11. **Archived here is Hidden in Steam, for as long as it is archived.** The owner, 26 Dec 2026: "na steam não tem um
+    arquivar. Só tem o ocultar. Aí meio que a gente tem que garantir que aquele game nunca saia do ocultar." The
+    answer names archived apps apart from private ones, since showing private games again must not bring these
+    back. An app two games claim counts as archived only when both are. Hiding a game by hand in Steam does not
+    archive it here, and archiving does not make a game private.
 
 ## Consequences
 
@@ -58,7 +63,7 @@ typed there would pass through code anyone can change. The account it reaches ho
   opens is worth little, and Settings > Platforms takes it back.
 - A new thing to sync is a new route under the same key. If it opens more than the key was allowed, the words on
   `/connect` change with it, and computers already connected are asked again, as they were for private games.
-- The key can now tell which games are private, and that is worth more than scores. It is still one file on the
+- The key can now tell which games are private or archived, and that is worth more than scores. It is still one file on the
   person's own computer, where the plugin hides those games and Steam itself lists them.
 - `steam_private_apps` keeps the Steam numbers of hidden games that are on no shelf, until the account is deleted.
   `/privacy` says so.

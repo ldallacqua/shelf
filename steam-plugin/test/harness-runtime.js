@@ -42,7 +42,7 @@
     onClick: () => p.onChange && p.onChange(!p.value),
   });
   const DialogButton = (p) => h('button', {
-    type: 'button', className: 'h-dialog-button', 'data-dialog-button': '', style: p.style, disabled: !!p.disabled, onClick: p.onClick, children: p.children,
+    type: 'button', className: 'h-dialog-button', 'data-dialog-button': '', style: p.style, disabled: !!p.disabled, onClick: p.onClick, 'aria-describedby': p['aria-describedby'], children: p.children,
   });
   // Dropdown: um <select> com a mesma interface (rgOptions/selectedOption/onChange(option)).
   const Dropdown = (p) => h('select', {
@@ -141,6 +141,8 @@
   const site = {
     version: 7, scores: { 1: 99, 900002: 90, 900003: 77, 900006: null, 900015: 66, 900016: null },
     offline: false, revoked: false, tooMany: false, answer: 'waiting', name: 'Marina Alves', calls: [], sent: [], beforeSend: null,
+    // Jogos privados: privateOk é o que a pessoa permite no site; private, os ids; heard, os que já chegaram daqui.
+    privateOk: false, private: new Set(), archived: new Set(), heard: new Set(), hide: false, hiddenAt: null, privateDown: false,
   };
   window.__site = site;
   const backend = {
@@ -179,6 +181,7 @@
     save_sync: async (json) => {
       if (typeof json !== 'string') throw new Error('save_sync recebeu ' + typeof json);
       backend.syncFile = json;
+      backend.syncSaves++;
       return true;
     },
     backup_scores: async () => {
@@ -198,6 +201,7 @@
       if (site.offline) return { status: 0, body: null };
       if (site.answer !== 'connected') return { status: 200, body: { state: site.answer } };
       backend.connected = true;
+      backend.canPrivate = site.privateOk;
       return { status: 200, body: { state: 'connected', name: site.name } };
     },
     sync_disconnect: async () => {
@@ -238,8 +242,37 @@
       }
       return { status: 200, body: { version: upToDate ? site.version : null, scores, missing } };
     },
+    sync_private_read: async (since) => {
+      site.calls.push('private ' + since);
+      await new Promise((r) => setTimeout(r, 5));
+      if (site.offline || site.privateDown) return { status: 0, body: null };
+      if (site.revoked) return { status: 401, body: null };
+      if (!backend.canPrivate) return { status: 403, body: null };
+      return { status: 200, body: { version: site.version, hide: site.hide, hiddenAt: site.hiddenAt, apps: since === site.version ? null : [...site.private], archived: since === site.version ? null : [...site.archived] } };
+    },
+    sync_private_send: async (json) => {
+      const { apps = [], hide } = JSON.parse(json);
+      site.calls.push(hide ? 'hide' : 'keep ' + apps.length);
+      await new Promise((r) => setTimeout(r, 5));
+      if (site.offline || site.privateDown) return { status: 0, body: null };
+      if (!backend.canPrivate) return { status: 403, body: null };
+      if (!hide && !apps.length) return { status: 400, body: null };
+      for (const app of apps) {
+        // Cada jogo é ouvido uma vez: tornado público no site, fica público.
+        if (typeof app !== 'string' || site.heard.has(app)) continue;
+        site.heard.add(app);
+        site.private.add(app);
+        site.version++;
+      }
+      if (hide) {
+        site.hide = true;
+        site.hiddenAt = Date.now();
+        site.version++;
+      }
+      return { status: 200, body: { hide: site.hide, hiddenAt: site.hiddenAt } };
+    },
   };
-  Object.assign(backend, { connected: false, syncFile: '', backups: [], backup: true });
+  Object.assign(backend, { connected: false, syncFile: '', syncSaves: 0, canPrivate: false, backups: [], backup: true });
   window.__backend = backend;
   const ffi = (plugin, route) => (...args) => plugin === window.__PLUGIN_ID && backendFunctions[route]
     ? backendFunctions[route](...args)
@@ -1668,7 +1701,7 @@
       let panic = mount(h(H.PanicButton, {}));
       const button = () => panic.div.querySelector('.ss-panic');
       check('pânico: o olho riscado aparece, com nome para leitores de tela',
-        !!button()?.querySelector('svg') && button()?.getAttribute('aria-label') === 'Esconder jogos adultos agora', panic.div.innerHTML.slice(0, 120));
+        !!button()?.querySelector('svg') && button()?.getAttribute('aria-label') === 'Esconder agora', panic.div.innerHTML.slice(0, 120));
       button().click();
       await wait();
       check('pânico: um clique esconde os jogos adultos e guarda a escolha',
@@ -2584,7 +2617,7 @@
     document.getElementById('results').textContent = out.join('\n');
   }
 
-  const SYNC_LABEL = { pt: 'Sincronizar notas com o Save State', en: 'Sync scores with Save State' };
+  const SYNC_LABEL = { pt: 'Sincronizar com o Save State', en: 'Sync with Save State' };
   const syncCard = (root) => fieldOf(root, SYNC_LABEL.pt) ?? fieldOf(root, SYNC_LABEL.en);
 
   // Conectar, conferir a primeira sincronização, sincronizar sozinho, os problemas e desconectar.
@@ -2616,7 +2649,7 @@
       await wait(80);
     };
     const file = () => Object.fromEntries(Object.entries(JSON.parse(backend.scoresFile).scores).map(([id, e]) => [id, e.score]));
-    const row = () => diagOf(m.div, 'Sincronizar notas');
+    const row = () => diagOf(m.div, 'Save State');
     const focused = () => document.activeElement?.textContent;
     const rate = async (appid, n) => {
       const p = mount(h(H.StatusPicker, { overview: { appid } }));
@@ -2630,7 +2663,7 @@
     };
     const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
-    check('sem conexão: explica, oferece conectar e não chama o Save State', /^Mantém as suas notas iguais/.test(card().querySelector('.ss-sync p').textContent) && buttons() === 'Conectar' && site.calls.length === 0, `${buttons()} · ${site.calls}`);
+    check('sem conexão: explica, oferece conectar e não chama o Save State', /^Mantém as suas notas e os seus jogos privados em dia/.test(card().querySelector('.ss-sync p').textContent) && buttons() === 'Conectar' && site.calls.length === 0, `${buttons()} · ${site.calls}`);
     check('sem conexão: o diagnóstico diz Desligado', row()?.tone === 'off', JSON.stringify(row()));
 
     await press('Conectar');
@@ -2684,11 +2717,11 @@
     check('Agora não: o foco vai para o botão principal', focused() === 'Ver o que vai mudar', focused());
     await rate(900006, 50);
     await later(60_000);
-    check('Agora não: nada é sincronizado, nem uma nota nova', site.sent.length === 0 && site.calls.at(-1) === 'read -1' && /Nada é sincronizado/.test(status()), `${site.calls.at(-1)} · ${status()}`);
+    check('Agora não: nada é sincronizado, nem uma nota nova', site.sent.length === 0 && !site.calls.slice(-2).includes('send') && site.calls.at(-1) === 'private -1' && /Nada é sincronizado/.test(status()), `${site.calls.at(-1)} · ${status()}`);
     check('ainda por confirmar: o diagnóstico diz Desligado', row()?.tone === 'off', JSON.stringify(row()));
     await press('Ver o que vai mudar', 120);
     backend.backup = false;
-    await press('Sincronizar notas', 120);
+    await press('Começar a sincronizar', 120);
     check('sem a cópia das notas, não sincroniza', site.sent.length === 0 && file()[900002] === 80 && /não deu para gravar/.test(status()), status());
     backend.backup = true;
     const copy = backend.scoresFile;
@@ -2747,7 +2780,7 @@
     await later(3000);
     check('sem resposta: a nota fica gravada aqui e o card diz', file()[900016] === 80 && /^Sem resposta do Save State/.test(status()) && buttons() === 'Tentar agora | Desconectar', status());
     check('sem resposta: o diagnóstico aguarda, sem alarme', row()?.tone === 'waiting', JSON.stringify(row()));
-    check('sem resposta: é rotina, sem a nota de problema nem a dica de abrir a Biblioteca', !card().querySelector('.ss-set-note') && !!diagCard(m.div).querySelector('.ss-diag-tip') === [...diagCard(m.div).querySelectorAll('.ss-diag-row')].some((r) => r.querySelector('[data-tone="waiting"]') && r.querySelector('.ss-diag-label').textContent !== 'Sincronizar notas'));
+    check('sem resposta: é rotina, sem a nota de problema nem a dica de abrir a Biblioteca', !card().querySelector('.ss-set-note') && !!diagCard(m.div).querySelector('.ss-diag-tip') === [...diagCard(m.div).querySelectorAll('.ss-diag-row')].some((r) => r.querySelector('[data-tone="waiting"]') && r.querySelector('.ss-diag-label').textContent !== 'Save State'));
     await press('Tentar agora', 200);
     check('Tentar agora ainda sem resposta: diz', /O Save State ainda não respondeu\.$/.test(status()) && focused() === 'Tentar agora', `${status()} ${focused()}`);
     site.offline = false;
@@ -2773,7 +2806,7 @@
     copyButton(m.div)?.click();
     await wait(120);
     restoreClipboard();
-    check('o relatório copiado tem a linha, sem o nome da conta nem o código', /Sincronizar notas: Ativo/.test(copied) && !/Marina|BCDF/.test(copied), copied.match(/Sincronizar notas.*/)?.[0]);
+    check('o relatório copiado tem a linha, sem o nome da conta nem o código', /Save State: Ativo/.test(copied) && !/Marina|BCDF/.test(copied), copied.match(/Save State:.*/)?.[0]);
 
     // ---------- desconectar ----------
     await press('Desconectar');
@@ -2794,7 +2827,7 @@
     await press('Conectar');
     site.answer = 'connected';
     await later(5000);
-    await press('Sincronizar notas', 250);
+    await press('Começar a sincronizar', 250);
     check('conectar de novo passa pelo resumo outra vez', backend.backups.length === 2 && file()[900016] === 90, String(file()[900016]));
     site.revoked = true;
     const mine = JSON.stringify(file());
@@ -2811,19 +2844,334 @@
     site.offline = false;
     site.answer = 'connected';
     await later(5000);
-    await press('Ligar a sincronização', 250);
+    await press('Começar a sincronizar', 250);
     await press('Desconectar');
     site.offline = true;
     await press('Desconectar', 150);
     check('desconectar sem rede: diz como terminar no site', /Para terminar, remova-o nas Configurações/.test(status()), status());
 
-    const words = m.div.textContent + JSON.stringify(row());
-    check('nenhum texto do card fala em jogo escondido ou privado', !/ocult|escond|privad/i.test(card().textContent + (row()?.hint ?? '')), words.length + ' caracteres');
+    check('o card não diz que há jogos escondidos neste PC', !/ocult|escond/i.test(card().textContent + (row()?.hint ?? '')), card().textContent);
     m.unmount();
 
     out.unshift(`${fails === 0 ? 'ALL PASS' : `${fails} FAIL`} (${out.length} checks)`);
     document.title = fails === 0 ? 'PASS' : 'FAIL';
     document.getElementById('results').textContent = out.join('\n');
+  }
+
+  // Os jogos privados com o Save State (modo score-sync-private): um PC que só sincronizava notas,
+  // permitir de novo, confirmar, esconder de um lado e do outro, "Esconder agora" e desconectar.
+  // Adultos: 900010 e 900012 · privados na Steam: 900002 e 900012.
+  async function runPrivateSyncTests() {
+    const out = [];
+    let fails = 0;
+    const check = (name, cond, extra) => {
+      if (!cond) fails++;
+      out.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? `  — ${extra}` : ''}`);
+    };
+    const H = hooks();
+    const backend = window.__backend;
+    site.scores[900012] = null;
+    ov(900010).app_type = 8; // uma demo adulta que o Save State não conhece
+    await wait(300);
+    const m = mount(settingsPanel().content);
+    await openDiag(m.div);
+    const card = () => fieldOf(m.div, SYNC_LABEL.pt);
+    const status = () => card().querySelector('[role="status"]').textContent;
+    const text = () => card().textContent;
+    const buttons = () => [...card().querySelectorAll('button')].map((b) => b.textContent + (b.disabled ? ' (off)' : '')).join(' | ');
+    const focused = () => document.activeElement?.textContent;
+    const press = async (label, ms = 120) => {
+      const b = [...card().querySelectorAll('button')].find((x) => x.textContent === label);
+      if (!b) throw new Error(`sem o botão ${label}: ${buttons()}`);
+      b.focus();
+      b.click();
+      await wait(ms);
+    };
+    const later = async (ms) => {
+      await wait(330); // as mudanças do filtro são juntadas por 0,3 s
+      advance(ms);
+      await wait(120);
+    };
+    const toggle = async (label) => {
+      fieldOf(m.div, label).querySelector('[data-toggle]').click();
+      await wait(60);
+    };
+    const ADULT = 'Esconder jogos adultos';
+    const PRIVATE = 'Esconder também os privados';
+    const gone = (...ids) => ids.every((id) => ov(id).BIsAppBlocked());
+    const shown = (...ids) => ids.every((id) => !ov(id).BIsAppBlocked());
+    const there = () => [...site.private].sort().join();
+    const asked = (what) => site.calls.filter((c) => c.startsWith(what)).length;
+    const rate = async (appid, n) => {
+      const p = mount(h(H.StatusPicker, { overview: { appid } }));
+      await wait();
+      p.div.querySelector('.ss-score').click();
+      await wait(120);
+      [...document.querySelectorAll('.ss-score-pop button')].find((b) => b.textContent === String(n)).click();
+      await wait(80);
+      p.unmount();
+      await wait(40);
+    };
+    const panic = async () => {
+      const p = mount(h(H.PanicButton, {}));
+      await wait();
+      const b = p.div.querySelector('button');
+      const label = b?.getAttribute('aria-label');
+      b?.click();
+      await wait(200);
+      p.unmount();
+      return label;
+    };
+    const elsewhere = () => {
+      site.hide = true;
+      site.hiddenAt = Date.now();
+      site.version++;
+    };
+    const allow = async (scoresOnly = false) => {
+      site.privateOk = !scoresOnly;
+      site.answer = 'connected';
+      await later(5000);
+    };
+
+    // ---------- só notas ----------
+    await press('Conectar');
+    await allow(true);
+    check('o site só permitiu notas: o resumo só fala de notas', !/privad|escond/i.test(text()) && /Começar a sincronizar \| Agora não/.test(buttons()), text());
+    await press('Começar a sincronizar', 300);
+    check('PC só com notas: diz, e oferece permitir', /Este PC só sincroniza notas\./.test(text()) && buttons() === 'Permitir jogos privados | Sincronizar agora | Desconectar', `${buttons()} ${text()}`);
+    await toggle(ADULT);
+    await later(61_000);
+    await press('Sincronizar agora', 250);
+    check('sem permissão: pergunta uma vez só e não envia nada', asked('private') === 1 && there() === '', site.calls.join());
+    check('Sincronizar agora mantém o foco', focused() === 'Sincronizar agora', focused());
+
+    await press('Permitir jogos privados');
+    await rate(900016, 80);
+    await later(3000);
+    check('com o código na tela, as notas continuam sincronizando', !!card().querySelector('.ss-sync-code') && site.scores[900016] === 80, String(site.scores[900016]));
+    await press('Cancelar');
+    check('Cancelar volta ao estado ligado', /^Conectado como/.test(status()) && /Permitir jogos privados/.test(buttons()), status());
+    await press('Permitir jogos privados');
+    site.answer = 'refused';
+    await later(5000);
+    check('recusado: diz que as notas continuam, e dá para voltar', status() === 'Não foi permitido no site. As notas continuam sincronizando.' && buttons() === 'Pedir um código novo | Voltar', `${status()} ${buttons()}`);
+    await press('Voltar');
+    check('Voltar: ligado, com as notas', /^Conectado como/.test(status()) && backend.connected, status());
+
+    // ---------- permitir ----------
+    await press('Permitir jogos privados');
+    await allow();
+    check('permitido: diz o que vai ficar privado antes de mudar', /^1 jogo escondido aqui vai ficar privado no Save State/.test(status()) && /Mais 1 fica privado quando você o adicionar/.test(text()) && buttons() === 'Tornar privado | Agora não', `${text()} ${buttons()}`);
+    check('nada foi enviado ainda', there() === '' && asked('hide') === 0, there());
+    await rate(900016, 70);
+    await later(3000);
+    check('com a pergunta na tela, as notas continuam', site.scores[900016] === 70, String(site.scores[900016]));
+    await press('Agora não');
+    check('Agora não: diz o que falta', /Os jogos privados não são sincronizados até você confirmar\./.test(text()) && buttons() === 'Ver o que vai mudar | Sincronizar agora | Desconectar', buttons());
+    await later(61_000);
+    check('sem confirmar, nada é enviado', there() === '', there());
+    await press('Ver o que vai mudar', 200);
+    await press('Tornar privado', 350);
+    check('confirmado: os escondidos ficam privados, também os que ainda não estão lá', there() === '900010,900012', there());
+    check('uma demo adulta que não está no Save State: escondida aqui, e o site guarda para os outros PCs', gone(900010) && site.private.has('900010') && site.scores[900010] === undefined, there());
+    check('depois de confirmar: só "Sincronizado."', status() === 'Conectado como Marina Alves.Sincronizado.' && buttons() === 'Sincronizar agora | Desconectar', `${status()} ${buttons()}`);
+
+    // ---------- de um lado e do outro ----------
+    site.privateDown = true;
+    await rate(900016, 60);
+    await toggle(PRIVATE);
+    await later(3000);
+    await press('Tentar agora', 250);
+    check('as notas foram e os privados não: diz que o resto vai depois', site.scores[900016] === 60 && /^Não deu para salvar todos os jogos\./.test(status()) && !/ainda não respondeu/.test(status()), status());
+    site.privateDown = false;
+    await later(61_000);
+    check('um jogo escondido depois também fica privado', there() === '900002,900010,900012', there());
+    site.private.delete('900002');
+    site.version++;
+    await later(61_000);
+    await press('Sincronizar agora', 250);
+    check('tornado público no site: não volta a ficar privado sozinho', there() === '900010,900012' && gone(900002), there());
+    window.MainWindowBrowserManager = { m_lastLocation: { pathname: '/library/app/900006' }, m_history: { push: (p) => window.__went.push(p) } };
+    window.__went = [];
+    site.private.add('900006');
+    site.version++;
+    await later(61_000);
+    check('privado no Save State: some daqui em até um minuto, e a página dele fecha', gone(900006) && window.__went.length === 1, window.__went.join());
+    window.MainWindowBrowserManager.m_lastLocation.pathname = '/library/home';
+    const reads = asked('private');
+    await later(61_000);
+    check('sem novidade no Save State, não lê os privados de novo', asked('private') === reads && site.calls.at(-1).startsWith('read'), site.calls.slice(-3).join());
+
+    // ---------- "Esconder agora" ----------
+    await toggle(ADULT);
+    await later(61_000);
+    check('mostrar aqui vale só aqui: nada muda no Save State', shown(900002, 900006, 900010) && there() === '900006,900010,900012' && !site.hide, there());
+    const said = text();
+    elsewhere();
+    await later(61_000);
+    check('"Esconder agora" apertado em outro lugar esconde aqui', gone(900006, 900010, 900012), '');
+    check('e nada no card conta isso', text().replace(/Última sincronização [^.]*\./, '') === said.replace(/Última sincronização [^.]*\./, ''), text());
+    await toggle(ADULT);
+    await later(61_000);
+    await press('Sincronizar agora', 250);
+    check('mostrados de novo aqui, continuam à vista', shown(900006, 900010, 900012));
+    const label = await panic();
+    check('o botão daqui esconde e avisa a conta na hora', label === 'Esconder agora' && gone(900006, 900010) && asked('hide') === 1 && site.hide, `${label} ${site.calls.slice(-4)}`);
+    await toggle(ADULT);
+    await later(61_000);
+    check('a resposta ao próprio toque não esconde outra vez', shown(900006, 900010));
+    site.offline = true;
+    site.hide = false;
+    await panic();
+    check('sem resposta: esconde aqui na hora e guarda o aviso', gone(900006, 900010) && !site.hide && JSON.parse(backend.syncFile).private.pressed === true, backend.syncFile);
+    site.offline = false;
+    await later(61_000);
+    check('quando o Save State volta, o aviso chega', site.hide && JSON.parse(backend.syncFile).private.pressed === false);
+    window.dispatchEvent(new Event('focus'));
+    await wait(100);
+    const before = asked('read');
+    advance(10_000);
+    window.dispatchEvent(new Event('focus'));
+    await wait(150);
+    check('voltar para a janela confere na hora', asked('read') === before + 1, `${before} ${asked('read')}`);
+    const saves = backend.syncSaves;
+    await later(61_000);
+    await later(61_000);
+    check('sem novidade, não grava o arquivo a cada minuto', backend.syncSaves === saves, `${saves} ${backend.syncSaves}`);
+
+    let copied = '';
+    stubClipboard(async (t) => { copied = t; });
+    copyButton(m.div)?.click();
+    await wait(120);
+    restoreClipboard();
+    check('o relatório diz private=on, sem nomes nem números de jogos', /Save State: Ativo \(private=on window=visible\)/.test(copied) && !/Marina|9000\d\d/.test(copied) && !Object.values(D.apps).some((a) => copied.includes(a.name)), copied.match(/Save State:.*/)?.[0]);
+
+    // ---------- arquivados no Save State: Ocultos na Steam, sempre ----------
+    const hidden = window.collectionStore.GetCollection('hidden');
+    const inHidden = (...ids) => ids.every((id) => hidden.apps.has(id));
+    window.cloudStorageInternalState.m_nLastSuccessfulSyncTime = 1;
+    if (ov(900004).BIsAppBlocked()) throw new Error('900004 devia estar à vista');
+    for (const id of ['900004', '900010', '900015', '777']) site.archived.add(id);
+    site.version++;
+    await later(61_000);
+    await later(31_000);
+    check('arquivado no Save State vai para Ocultos na Steam', inHidden(900004, 900010, 900015), [...hidden.apps].join());
+    check('e não vira privado por isso', !site.private.has('900004') && !site.private.has('900015'), there());
+    const devices = 'Esconder em outros aparelhos';
+    if (gone(900010)) await toggle(ADULT);
+    await toggle(devices);
+    await toggle(ADULT);
+    await later(31_000);
+    check('com "Esconder em outros aparelhos", os escondidos também entram', inHidden(900012), [...hidden.apps].join());
+    await toggle(ADULT);
+    await later(31_000);
+    check('mostrar os jogos tira de Ocultos só os que o filtro pôs: os arquivados ficam', !inHidden(900012) && inHidden(900004, 900010, 900015), [...hidden.apps].join());
+    await toggle(devices);
+    hidden.RemoveApps([ov(900004)]);
+    await toggle(ADULT);
+    await later(31_000);
+    check('tirado de Ocultos à mão, o arquivado volta', inHidden(900004), [...hidden.apps].join());
+    await toggle(ADULT);
+    site.archived.delete('900004');
+    site.archived.delete('900015');
+    site.version++;
+    await later(61_000);
+    check('trazido de volta no site: sai de Ocultos, menos o que a pessoa ocultou à mão', !inHidden(900004) && inHidden(900010, 900015), [...hidden.apps].join());
+
+    // ---------- outro usuário e desconectar ----------
+    window.App.m_CurrentUser.strSteamID = 'conta-b';
+    const quiet = site.calls.length;
+    await panic();
+    await later(61_000);
+    check('outro usuário da Steam: nada sai', site.calls.length === quiet, site.calls.slice(quiet).join());
+    window.App.m_CurrentUser.strSteamID = 'conta-a';
+    await later(301_000);
+    mount(h(H.StatusPicker, { overview: { appid: 900003 } })).unmount();
+    await wait(700);
+    check('de volta: continua', site.calls.length > quiet && /^Conectado como/.test(status()), status());
+
+    await press('Desconectar');
+    check('desconectar diz que os privados continuam', /os jogos privados continuam privados/.test(status()), status());
+    await press('Desconectar', 200);
+    await later(61_000);
+    check('desconectado: os arquivados continuam em Ocultos', inHidden(900010), [...hidden.apps].join());
+    check('desconectado: nada reaparece sozinho, nem fica timer', gone(900006, 900010) && there() === '900006,900010,900012' && longTimers.size === 0, `${there()} ${longTimers.size}`);
+    await toggle(ADULT);
+    await wait(400);
+    await toggle(ADULT);
+    await wait(60);
+    check('depois de a pessoa mostrar os jogos, valem só os escondidos daqui', shown(900006) && gone(900010), '');
+    await toggle(ADULT);
+
+    // ---------- a primeira conexão com tudo ----------
+    // A conta já esconde os privados; aqui eles estão à vista.
+    await wait(400);
+    await press('Conectar');
+    await allow();
+    check('um resumo só, com as notas e os privados', /^Conectado como Marina Alves\./.test(status()) && /Privados no Save State, escondidos aqui também: ?1|Privados no Save State, escondidos aqui também1/.test(text()) && /A sua conta está escondendo os jogos privados, então confirmar também esconde os jogos adultos neste PC\. 1 jogo escondido com isso vai ficar privado/.test(text()) && buttons() === 'Começar a sincronizar | Agora não', text());
+    check('o botão de confirmar aponta para o que muda nos privados', /^Conectado como.*vai ficar privado/.test(card().querySelector('button').getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id).textContent).join(' ')));
+    check('antes de confirmar, nada some', shown(900006, 900010));
+    await press('Começar a sincronizar', 350);
+    check('confirmado: esconde aqui o que a conta esconde, e o tornado público no site continua público', gone(900006, 900010, 900012) && there() === '900006,900010,900012', there());
+
+    // ---------- permitir de novo com outra conta ----------
+    await press('Desconectar');
+    await press('Desconectar', 200);
+    await press('Conectar');
+    await allow(true);
+    await press('Começar a sincronizar', 300);
+    await press('Permitir jogos privados');
+    site.name = 'Outra Conta';
+    site.private.clear();
+    site.scores = { 900003: 10, 900012: null };
+    site.version += 5;
+    const local = backend.scoresFile;
+    const sent = site.sent.length;
+    await allow();
+    check('outra conta: volta ao resumo completo, sem mexer nas notas', /^Conectado como Outra Conta\./.test(status()) && /vale a do Save State/.test(text()) && backend.scoresFile === local && site.sent.length === sent, text());
+    await press('Agora não');
+    await later(61_000);
+    check('sem confirmar, as notas esperam', backend.scoresFile === local && site.sent.length === sent && /Nada é sincronizado/.test(status()), status());
+    m.unmount();
+
+    out.unshift(`${fails === 0 ? 'ALL PASS' : `${fails} FAIL`} (${out.length} checks)`);
+    document.title = fails === 0 ? 'PASS' : 'FAIL';
+    document.getElementById('results').textContent = out.join('\n');
+  }
+
+  // As telas dos jogos privados (#settings-sync-private-<tela>).
+  async function showPrivateScreen(screen, press) {
+    const toggle = (label) => [fieldOf(document, label[0]), fieldOf(document, label[1])].find(Boolean).querySelector('[data-toggle]').click();
+    if (screen !== 'none' && screen !== 'hides-now') toggle(['Esconder jogos adultos', 'Hide adult games']);
+    if (!['none', 'one', 'hides-now'].includes(screen)) toggle(['Esconder também os privados', 'Also hide private games']);
+    if (screen === 'one' || screen === 'hides-now') site.scores[900012] = null;
+    if (screen === 'many') for (const id of [900010, 900012]) site.scores[id] = null;
+    if (screen === 'many') site.archived = new Set(['900004', '900005', '900009']);
+    if (screen === 'first') site.archived = new Set(['900004']);
+    if (screen === 'hides-now') site.hide = true;
+    if (screen === 'first') site.private = new Set(['900006', '900015']);
+    const allow = async (ok, ms = 150) => {
+      site.privateOk = ok;
+      site.answer = 'connected';
+      advance(5000);
+      await wait(ms);
+    };
+    await press();
+    if (screen === 'first') return allow(true);
+    await allow(false);
+    await press(0, 300);
+    if (screen === 'scores-only') return;
+    await press();
+    if (screen === 'refused') {
+      site.answer = 'refused';
+      advance(5000);
+      return wait(150);
+    }
+    await allow(true);
+    if (['none', 'one', 'many', 'later', 'hides-now'].includes(screen)) return;
+    if (screen === 'unconfirmed') return press(1);
+    site.privateDown = screen === 'partly';
+    await press(0, 300);
   }
 
   // Cada tela do card de sincronizar, para as imagens (#settings-sync-<tela>).
@@ -2833,6 +3181,7 @@
       await wait(ms);
     };
     if (screen === 'off') return;
+    if (screen.startsWith('private-')) return showPrivateScreen(screen.slice('private-'.length), press);
     if (screen === 'unreachable') site.offline = true;
     if (screen === 'too-many') site.tooMany = true;
     if (screen === 'nothing') site.scores = {};
@@ -2849,7 +3198,7 @@
     if (screen === 'other-user') window.App.m_CurrentUser.strSteamID = 'conta-b';
     if (screen === 'offline') site.offline = true;
     if (screen === 'ended') site.revoked = true;
-    if (screen === 'leaving') return press(1);
+    if (screen === 'leaving') return syncCard(document).querySelector('[data-leave]').click();
     await press(0, 200);
   }
 
@@ -3093,6 +3442,7 @@
       else if (mode === 'patches-esm') runEsmPatchTests().catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
       else if (mode === 'scores-locked') runScoreLockTests().catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
       else if (mode === 'score-sync') runSyncTests().catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
+      else if (mode === 'score-sync-private') runPrivateSyncTests().catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
       else if (mode === 'steam-hidden') runSteamHiddenTests().catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
       else if (mode.startsWith('start-hidden')) runStartTests(mode).catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
       else if (mode.startsWith('settings')) renderSettings(mode);
