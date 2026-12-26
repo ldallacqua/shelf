@@ -333,6 +333,26 @@ describe('download sources', () => {
       expect(app).toHaveBeenCalledWith('add_source_file', expect.anything())
     })
 
+    it('takes a press right after Cancel for what it is on, anywhere but where Cancel stood', async () => {
+      const user = await startAdding()
+      const cancel = screen.getByRole('button', { name: 'Cancel' })
+      vi.spyOn(cancel, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 80, 40))
+      await user.click(cancel)
+      const file = screen.getByRole('button', { name: 'From a saved file' })
+      await user.pointer({
+        keys: '[MouseLeft]',
+        target: file,
+        coords: { clientX: 120, clientY: 110 },
+      })
+      expect(app).not.toHaveBeenCalledWith('add_source_file', expect.anything())
+      await user.pointer({
+        keys: '[MouseLeft]',
+        target: file,
+        coords: { clientX: 300, clientY: 110 },
+      })
+      expect(app).toHaveBeenCalledWith('add_source_file', expect.anything())
+    })
+
     it('says where the answer is awaited, when a window has it', async () => {
       arrived = { done: 0, total: null, window: true }
       await startAdding()

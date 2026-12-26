@@ -73,8 +73,8 @@ function Cancel({
 }: {
   size?: 'sm'
   back: RefObject<HTMLElement | null>
-  /** It leaves from under the person's hand: under the pointer, or with the focus. */
-  onLeave: () => void
+  /** It leaves from under the person's hand, under the pointer or with the focus: where it stood. */
+  onLeave: (stood: DOMRect) => void
   onCancel: () => void
 }) {
   const t = useTranslations('DownloadSources')
@@ -85,7 +85,7 @@ function Cancel({
     return () => {
       if (!drawn) return
       const focused = document.activeElement === drawn
-      if (focused || drawn.matches(':hover')) onLeave()
+      if (focused || drawn.matches(':hover')) onLeave(drawn.getBoundingClientRect())
       if (focused) next?.focus()
     }
   }, [back, onLeave])
@@ -115,7 +115,7 @@ function SourceCard({
   onRemove: () => void
   /** Offered while it is read from its address. */
   onCancel: (() => void) | undefined
-  onCancelLeave: () => void
+  onCancelLeave: (stood: DOMRect) => void
 }) {
   const t = useTranslations('DownloadSources')
   const format = useFormatter()
@@ -258,15 +258,19 @@ export function DownloadSourcesView({
     : busy && !picking
       ? t('adding')
       : null
-  const leftAt = useRef(-Infinity)
-  const cancelLeft = useCallback(() => {
-    leftAt.current = performance.now()
+  const left = useRef<{ at: number; stood: DOMRect }>(undefined)
+  const cancelLeft = useCallback((stood: DOMRect) => {
+    left.current = { at: performance.now(), stood }
   }, [])
   // A second click, or a key held down, lands on whatever stands there next. Enter in the field is a
-  // click on Add, so it is heard here too.
+  // click on Add, so it is heard here too. A click anywhere else is meant: only a key has no place.
   const notTwice = (event: MouseEvent) => {
-    if (performance.now() - leftAt.current > SAME_PRESS) return
-    cancelLeft()
+    if (!left.current || performance.now() - left.current.at > SAME_PRESS) return
+    const { stood } = left.current
+    const { clientX: x, clientY: y, detail } = event
+    const there = x >= stood.left && x <= stood.right && y >= stood.top && y <= stood.bottom
+    if (detail > 0 && !there) return
+    cancelLeft(stood)
     event.preventDefault()
     event.stopPropagation()
   }
