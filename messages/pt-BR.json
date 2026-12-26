@@ -696,6 +696,7 @@
     "adultHidden": "Este aparelho esconde jogos adultos: a capa, a arte e as capturas deste não aparecem.",
     "showAdult": "Mostrar jogos adultos",
     "hidden": "Este jogo está escondido.",
+    "hiddenTitle": "Jogo escondido",
     "hiddenBody": "Sua conta esconde jogos privados. Para vê-lo, desligue essa opção nas Configurações.",
     "hiddenSettings": "Configurações de privacidade",
     "copy": "{platform}, {format}",
@@ -1635,12 +1636,12 @@
     "privateGames": {
       "title": "Seus jogos privados",
       "label": "Esconder jogos privados na sua própria estante",
-      "body": "Os outros nunca veem os jogos que você marca como Privado. Ligue para deixar de vê-los também, em todos os aparelhos em que você entrar: eles saem da estante, dos troféus e de Organizar, e nada os conta. Nada é apagado."
+      "body": "Os outros nunca veem os jogos que você marca como Privado. Ligue para deixar de vê-los também, em todos os aparelhos em que você entrar: eles saem da estante, dos troféus e de Organizar, e não entram em nenhuma contagem. Nada é apagado."
     },
     "adult": {
       "title": "Jogos adultos",
       "label": "Esconder jogos adultos neste aparelho",
-      "body": "Os jogos que o IGDB marca como Erotic e os que a ESRB classifica como Adults Only. Escondidos, eles não aparecem em nenhuma estante vista neste navegador, a sua ou a de outra pessoa, e nada os conta."
+      "body": "Os jogos que o IGDB marca como Erotic e os que a ESRB classifica como Adults Only. Escondidos, eles não aparecem em nenhuma estante vista neste navegador, a sua ou a de outra pessoa, e não entram em nenhuma contagem."
     },
     "devices": "Aparelhos conectados",
     "devicesBody": "Sai da conta aqui e em todos os outros aparelhos e navegadores, assistentes incluídos.",
@@ -2402,7 +2403,7 @@
     "privateHint": "Só você vê este jogo, aqui e numa estante pública.",
     "privateHintHidden": "Você esconde jogos privados: ao ligar, este também some para você.",
     "hiddenFromMe": "Marcado como privado e escondido de você.",
-    "noLongerPrivate": "Ele não é mais privado.",
+    "noLongerPrivate": "Deixou de ser privado e voltou para a estante.",
     "noCopies": "Nenhuma cópia ainda.",
     "newCopy": "Nova cópia",
     "addThisCopy": "Adicionar",

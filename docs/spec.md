@@ -2545,7 +2545,7 @@ privado. Ou seja, so eu vejo ele no meu shelf."
     deleted: turned off, they are back. A sync goes on updating them, search still says a game is
     already on my shelf, and Save State for Windows still knows the games it can start.
   - **A hidden game's own address** says, to its account alone, that the game is hidden, naming
-    none, and leads to the library and to this setting. It has no button to show the game, since
+    none, the tab's title included, and leads to the library and to this setting. It has no button to show the game, since
     that would show every private game on every device. To anyone else it is still "not found".
   - **Making a game private while it is on** says beside the switch that it will leave, then takes
     it away with a notice that names no game and has Undo, as archiving does.

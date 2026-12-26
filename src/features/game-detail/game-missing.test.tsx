@@ -77,10 +77,11 @@ describe('a private game its account hides from itself', () => {
     )
     expect(screen.getByText('This game is hidden.')).toBeInTheDocument()
     expect(screen.queryByText(/hades/i)).toBeNull()
+    expect(document.title).toBe('Hidden game · Save State')
     expect(screen.getByRole('link', { name: 'Go to the library' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Privacy settings' })).toHaveAttribute(
       'href',
-      '/en/settings/privacy',
+      '/en/settings/privacy#private-games',
     )
     expect(screen.queryByRole('button')).toBeNull()
   })

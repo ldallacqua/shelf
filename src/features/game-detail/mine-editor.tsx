@@ -26,8 +26,10 @@ import { Cover } from '@/features/library/cover'
 import { useDuration } from '@/features/library/duration'
 import { useShelf } from '@/features/library/shelf'
 import { gameHref, libraryHref } from '@/features/library/shelf-address'
+import { forgetHandedOver } from '@/features/library-beside/store'
 import { useAccount } from '@/features/owner/account'
 import { DayField, SavedRating, TagsField, today } from '@/features/owner/fields'
+import { madePrivate, madePublic } from '@/features/owner/hidden-now'
 import { announceChange, useLibraryChange } from '@/features/owner/library-change'
 import { StoresField } from '@/features/owner/stores-field'
 import { notify } from '@/features/shell/notices'
@@ -55,6 +57,7 @@ import {
 
 import { Play } from './play'
 import { PlayTimeView } from './play-time'
+import { PrivateField } from './private-field'
 
 /**
  * The records read so far this visit, by game: a game opened again is
@@ -106,6 +109,9 @@ export function MineEditor({
   const [drawing, startDrawing] = useTransition()
   const [problem, setProblem] = useState<string>()
   const [confirming, setConfirming] = useState(false)
+  // Being made private while I hide those: a second press must not make it public behind the notice.
+  const [leaving, setLeaving] = useState(false)
+  const left = useRef(false)
   // The version asked about before it is made a game of its own (spec 7.6).
   const [separating, setSeparating] = useState<string>()
   // The platform I wanted it on, once it has left the wishlist: its first copy starts there.
@@ -315,6 +321,8 @@ export function MineEditor({
 
   /** Private while I hide those from myself (spec 11.1): it leaves as an archived one does, with a way back. */
   const hide = async () => {
+    left.current = true
+    setLeaving(true)
     const { entryId } = owned
     const shownBefore = owned
     setProblem(undefined)
@@ -325,6 +333,8 @@ export function MineEditor({
       .catch((): Answer<Changed> => ({ ok: false, reason: 'failed' }))
     setSaving((count) => count - 1)
     if (!result.ok) {
+      left.current = false
+      setLeaving(false)
       setOwned(shownBefore)
       setProblem(errors(`errors.${result.reason}`))
       return
@@ -344,6 +354,7 @@ export function MineEditor({
               notify({ message: errors(`errors.${back.reason}`) })
               return
             }
+            madePublic(slug)
             announceChange({ version: back.value.version })
             notify({ message: t('noLongerPrivate') })
             router.refresh()
@@ -351,6 +362,9 @@ export function MineEditor({
         },
       ],
     })
+    // Neither its page, kept by the router for Back, nor the list beside it shows it again.
+    madePrivate(slug)
+    forgetHandedOver()
     announceChange({ version: result.value.version })
     if (onRemoved) onRemoved()
     else router.push(libraryHref(handle))
@@ -629,25 +643,22 @@ export function MineEditor({
             </div>
           </div>
 
-          {/* Only I see it (spec 11.1); on a private shelf every game already is, and this waits for it to go public. */}
           <div className={mineGroupRuled}>
-            <label className="flex cursor-pointer items-start gap-3 text-sm">
-              <Switch
-                className="mt-0.5"
-                checked={owned.private}
-                onChange={(event) => {
-                  const next = event.target.checked
-                  if (next && hidesPrivate) void hide()
-                  else void update({ private: next }, { private: next })
-                }}
-              />
-              <span className="grid gap-0.5">
-                <span className="font-medium">{t('privateTitle')}</span>
-                <span className="text-pretty text-muted">
-                  {t(hidesPrivate ? 'privateHintHidden' : 'privateHint')}
-                </span>
-              </span>
-            </label>
+            <PrivateField
+              checked={owned.private}
+              hides={hidesPrivate}
+              leaving={leaving}
+              onChange={(next) => {
+                if (left.current) return
+                if (next && hidesPrivate) {
+                  void hide()
+                  return
+                }
+                void update({ private: next }, { private: next }).then((saved) => {
+                  if (saved) (next ? madePrivate : madePublic)(slug)
+                })
+              }}
+            />
           </div>
 
           {owned.versions.length > 1 ? (

@@ -17,6 +17,7 @@ import { GameHidden } from './game-hidden'
 import { GameMissing } from './game-missing'
 import { GameSkeleton } from './game-skeleton'
 import { FromLibrary } from './hand-off'
+import { usePageTitle } from './use-page-title'
 
 /** While one's own game is read: as the library handed it off, if it was opened from there. */
 const waiting = (
@@ -63,10 +64,12 @@ function MyGame({ slug, handle }: { slug: string; handle: string }) {
     }
   }, [slug, changed])
 
+  const game = own?.library.games.find((each) => each.slug === slug)
+  usePageTitle(own?.facts && !own.hidden ? game?.title : undefined, game?.private === true)
+
   if (failed) throw new Error('This game could not be read.')
   if (!own) return waiting
   if (own.hidden) return <GameHidden />
-  const game = own.library.games.find((each) => each.slug === slug)
   if (!game || !own.facts) return <GameMissing />
   const platforms = new Map(own.facts.names.platform.map((platform) => [platform.id, platform]))
   return (

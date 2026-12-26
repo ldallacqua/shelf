@@ -10,6 +10,7 @@ import { GameMissing } from '@/features/game-detail/game-missing'
 import { GameSkeleton } from '@/features/game-detail/game-skeleton'
 import { FromLibrary } from '@/features/game-detail/hand-off'
 import { PrivateGameLater } from '@/features/game-detail/private-game-later'
+import { UnlessHidden } from '@/features/game-detail/unless-hidden'
 import { KnowShelf } from '@/features/library-beside/know-shelf'
 import { GameAbove } from '@/features/library-beside/steps'
 import { NoShelf } from '@/features/library/no-shelf'
@@ -97,16 +98,18 @@ async function GameFrame({
         // Our own data, with `<` escaped so no text in it can close the script.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '<') }}
       />
-      <GameDetail
-        handle={library.handle}
-        game={page.game}
-        tags={page.tags}
-        platforms={platforms}
-        facts={page.facts}
-        above={<GameAbove handle={library.handle} slug={page.game.slug} />}
-        // For its account, once the browser knows it is theirs; every change is checked on the server.
-        editable
-      />
+      <UnlessHidden handle={library.handle} slug={page.game.slug} title={page.game.title}>
+        <GameDetail
+          handle={library.handle}
+          game={page.game}
+          tags={page.tags}
+          platforms={platforms}
+          facts={page.facts}
+          above={<GameAbove handle={library.handle} slug={page.game.slug} />}
+          // For its account, once the browser knows it is theirs; every change is checked on the server.
+          editable
+        />
+      </UnlessHidden>
     </ShelfProvider>
   )
 }

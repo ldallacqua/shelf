@@ -99,7 +99,7 @@ export function PrivateGamesView({
 export function PrivateGamesGhost() {
   const t = useTranslations('AccountPage.privateGames')
   return (
-    <SettingsSection title={t('title')} scope="account">
+    <SettingsSection title={t('title')} scope="account" id="private-games">
       <Ghosts lines={2} className="max-w-xl" />
       <Ghost className="h-6 w-64 max-w-full rounded-control" />
     </SettingsSection>

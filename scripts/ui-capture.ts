@@ -149,8 +149,14 @@ const privateSwitch = async (page: Page) => {
   const fold = page.getByText(/^(Edit your game|Editar meu jogo)$/).filter({ visible: true })
   const toggle = page.getByRole('switch', { name: /^(Private|Privado)/ })
   await fold.or(toggle).first().waitFor()
-  if (!(await toggle.isVisible())) await fold.click()
-  await toggle.scrollIntoViewIfNeeded()
+  // A press before the page answers to it opens nothing: press again until it has.
+  for (let tries = 0; tries < 10 && !(await toggle.isVisible()); tries += 1) {
+    await fold.click()
+    await toggle.waitFor({ timeout: 1500 }).catch(() => undefined)
+  }
+  // What is above it still grows as the page fills in, so it is put in the middle once that settles.
+  await page.waitForTimeout(1500)
+  await toggle.evaluate((it) => it.scrollIntoView({ block: 'center', behavior: 'instant' }))
   return toggle
 }
 
@@ -489,7 +495,10 @@ const screens: Screen[] = [
           await hidingPrivate(page)
           await answerPatch(page, { status: 200, json: { version: 999_999 } })
           await (await privateSwitch(page)).click()
-          await page.getByText(/hidden from you\.|escondido de você\./).waitFor()
+          const notice = page.getByText(/hidden from you\.|escondido de você\./)
+          await notice.waitFor()
+          // It goes by itself; under the pointer, it stays for the picture.
+          await notice.hover()
         },
       },
     ],
