@@ -1957,6 +1957,9 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
   calls that off. The tray's menu offers the same update, for when the page can't open, and **Updates**, first
   on Settings' App page, says the version I have and when a newer one was last looked for, with **Check for
   updates** (Procurar atualizações) to look now.
+- **Which version I have** (26 Dec 2026, the owner: "adiciona em algum lugar a versão do app instalada"). In the
+  app, the account's menu ends with **App version** (Versão do app) and its number, on every page, and leads to
+  Settings' App page. Resting on the tray's icon says it too, with no page open.
 - **The installer is public,** on this repository's releases.
 - **Hours,** built after Play: the time a game the app can start is open, however it was opened, is added
   to its PC copy, as a store's hours are, but paused once no key, mouse or controller has moved for

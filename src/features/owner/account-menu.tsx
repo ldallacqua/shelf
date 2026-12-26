@@ -3,6 +3,7 @@
 import { LibraryBigIcon, LogOutIcon, SettingsIcon, UserRoundIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
+import { type InAppHeaderFile, useInApp } from '@/features/desktop/in-app-header-later'
 import { libraryHref } from '@/features/library/shelf-address'
 import { Link, useRouter } from '@/i18n/navigation'
 import { Button } from '@/ui/button'
@@ -22,19 +23,25 @@ import { afterSignOut, signOut, useAccount } from './account'
 /** The menu's button's place, as a ghost: plain, as `Ghost` would put its module in every page's script. */
 const GHOST = 'ghost size-10 flex-none rounded-control pointer-coarse:size-11'
 
+/** The installed version's line, drawn with this menu's own parts. */
+const version = (file: InAppHeaderFile) =>
+  file.appVersion({ Item: DropdownMenuItem, Separator: DropdownMenuSeparator })
+
 /**
  * The header's right end (ADR 004). Signed in: a menu with one's own shelf,
  * the account page and the way out. A visitor: the ways in, which fold into
  * the phone's menu on a narrow screen. While the browser is asking who is
  * signed in, a ghost the size of the button, so nothing moves. Built ahead
  * for a visitor, it swaps the ways in for that ghost before the first paint
- * where the browser has signed in.
+ * where the browser has signed in. In Shelf for Windows the menu ends with the
+ * version that is installed.
  */
 export function AccountMenu() {
   const t = useTranslations('Account')
   const library = useTranslations('Library')
   const account = useAccount()
   const router = useRouter()
+  const appVersion = useInApp(version)
 
   if (account.status === 'checking') {
     return <span className={GHOST} />
@@ -93,6 +100,7 @@ export function AccountMenu() {
           <LogOutIcon aria-hidden="true" />
           {t('signOut')}
         </DropdownMenuItem>
+        {appVersion}
       </DropdownMenuContent>
     </DropdownMenu>
   )

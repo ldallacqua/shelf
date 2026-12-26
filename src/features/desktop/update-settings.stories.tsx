@@ -48,4 +48,5 @@ export const Restarting: Story = { args: { standing: ready, installing: 'yes' } 
 export const WaitingForSaves: Story = { args: { standing: ready, installing: 'waiting' } }
 export const CouldNotInstall: Story = { args: { standing: ready, installing: 'failed' } }
 export const CouldNotLook: Story = { args: { asked: 'failed' } }
-export const OldApp: Story = { args: { standing: 'old' } }
+export const OldApp: Story = { args: { standing: { state: 'old', version: '0.19.1' } } }
+export const OldAppWithNoVersion: Story = { args: { standing: { state: 'old', version: null } } }

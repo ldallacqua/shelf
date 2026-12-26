@@ -8,6 +8,7 @@ import { Button } from '@/ui/button'
 import { Ghost, GhostText } from '@/ui/ghost'
 import { Progress } from '@/ui/progress'
 
+import { desktop } from './bridge'
 import { RestartButton } from './restart-button'
 import {
   callOffRestart,
@@ -22,6 +23,9 @@ import {
 
 /** What came of the look asked for here: nothing asked, no newer version, or it could not find out. */
 export type Asked = 'no' | 'newest' | 'failed'
+
+/** An app too old to say where updates stand (before 0.20.0), and its version if it gave that. */
+export type Old = { state: 'old'; version: string | null }
 
 /** As wide as its longest words, so it keeps its place from one state to the next. */
 const WIDTH = 'min-w-44'
@@ -40,8 +44,8 @@ export function UpdateSettingsView({
   onInstall,
   onLater,
 }: {
-  /** What the app said, or that it is too old to say (before 0.20.0). */
-  standing: Standing | 'old' | undefined
+  /** What the app said, or that it is too old to say. */
+  standing: Standing | Old | undefined
   asked?: Asked
   installing?: Installing
   /** Whether a download or an extraction is under way, which the restart pauses. */
@@ -72,10 +76,17 @@ export function UpdateSettingsView({
       </SettingsSection>
     )
   }
-  if (standing === 'old') {
+  if (standing.state === 'old') {
     return (
       <SettingsSection title={t('title')} scope="device">
-        <p className="max-w-xl text-pretty">{t('old')}</p>
+        <div className="grid max-w-xl gap-1">
+          {standing.version === null ? null : (
+            <p className="font-medium tabular-nums">
+              {t('version', { version: standing.version })}
+            </p>
+          )}
+          <p className="text-sm text-pretty text-muted">{t('old')}</p>
+        </div>
       </SettingsSection>
     )
   }
@@ -172,7 +183,7 @@ export function UpdateSettingsView({
 }
 
 export function UpdateSettings() {
-  const [standing, setStanding] = useState<Standing | 'old'>()
+  const [standing, setStanding] = useState<Standing | Old>()
   const [asked, setAsked] = useState<Asked>('no')
   const [moving, setMoving] = useState(false)
   const installing = useInstalling()
@@ -194,8 +205,13 @@ export function UpdateSettings() {
         const under = await downloadsMoving()
         if (current) setMoving(under)
       } catch {
-        // Only an app that never answered is too old to.
-        if (current) setStanding((before) => before ?? 'old')
+        // Only an app that never answered is too old to. Its version it can still say, and both are
+        // drawn at once, so the one doesn't push the other down.
+        const version = await desktop.info().then(
+          (info) => info.version,
+          () => null,
+        )
+        if (current) setStanding((before) => before ?? { state: 'old', version })
       }
     }
     const reading = () => void read()

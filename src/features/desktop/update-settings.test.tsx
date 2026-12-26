@@ -43,6 +43,7 @@ const app = vi.fn(async (command: string) => {
   if (command === 'look_for_updates') return look()
   if (command === 'install_update') return install()
   if (command === 'downloads_now') return kept
+  if (command === 'desktop_info') return { version: '0.19.1' }
   return undefined
 })
 
@@ -149,10 +150,19 @@ describe('updates in Settings', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
   })
 
-  it('says an older app has to be updated first', async () => {
+  it('says an older app’s version, and that it has to be updated first', async () => {
     app.mockImplementationOnce(() => Promise.reject(new Error('unknown command')))
     draw()
     expect(await screen.findByText(/updates as it starts/)).toBeVisible()
+    expect(screen.getByText('Version 0.19.1')).toBeVisible()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('says it without a version when the app gives none', async () => {
+    app.mockImplementationOnce(() => Promise.reject(new Error('unknown command')))
+    app.mockImplementationOnce(() => Promise.reject(new Error('failed')))
+    draw()
+    expect(await screen.findByText(/updates as it starts/)).toBeVisible()
+    expect(screen.queryByText(/^Version/)).toBeNull()
   })
 })
