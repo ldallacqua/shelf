@@ -26,6 +26,7 @@ import { Cover } from '@/features/library/cover'
 import { useDuration } from '@/features/library/duration'
 import { useShelf } from '@/features/library/shelf'
 import { gameHref, libraryHref } from '@/features/library/shelf-address'
+import { useAccount } from '@/features/owner/account'
 import { DayField, SavedRating, TagsField, today } from '@/features/owner/fields'
 import { announceChange, useLibraryChange } from '@/features/owner/library-change'
 import { StoresField } from '@/features/owner/stores-field'
@@ -94,6 +95,9 @@ export function MineEditor({
   const router = useRouter()
   const locale = useLocale()
   const { handle } = useShelf()
+  const account = useAccount()
+  // My private games are hidden from me too (spec 11.1): one made private here leaves.
+  const hidesPrivate = account.status === 'signed-in' && account.hidePrivate === true
   const id = useId()
 
   const [owned, setOwned] = useState(() => records.get(slug))
@@ -299,6 +303,49 @@ export function MineEditor({
             }
             announceChange({ version: back.value.version, slug: back.value.slug, title })
             notify({ message: t('broughtBack', { title }) })
+            router.refresh()
+          },
+        },
+      ],
+    })
+    announceChange({ version: result.value.version })
+    if (onRemoved) onRemoved()
+    else router.push(libraryHref(handle))
+  }
+
+  /** Private while I hide those from myself (spec 11.1): it leaves as an archived one does, with a way back. */
+  const hide = async () => {
+    const { entryId } = owned
+    const shownBefore = owned
+    setProblem(undefined)
+    setOwned({ ...owned, private: true })
+    setSaving((count) => count + 1)
+    const result = await actions
+      .update(entryId, { private: true })
+      .catch((): Answer<Changed> => ({ ok: false, reason: 'failed' }))
+    setSaving((count) => count - 1)
+    if (!result.ok) {
+      setOwned(shownBefore)
+      setProblem(errors(`errors.${result.reason}`))
+      return
+    }
+    records.delete(slug)
+    // It names no game: someone else may be looking.
+    notify({
+      message: t('hiddenFromMe'),
+      actions: [
+        {
+          label: errors('undo'),
+          run: async () => {
+            const back = await actions
+              .update(entryId, { private: false })
+              .catch((): Answer<Changed> => ({ ok: false, reason: 'failed' }))
+            if (!back.ok) {
+              notify({ message: errors(`errors.${back.reason}`) })
+              return
+            }
+            announceChange({ version: back.value.version })
+            notify({ message: t('noLongerPrivate') })
             router.refresh()
           },
         },
@@ -588,13 +635,17 @@ export function MineEditor({
               <Switch
                 className="mt-0.5"
                 checked={owned.private}
-                onChange={(event) =>
-                  update({ private: event.target.checked }, { private: event.target.checked })
-                }
+                onChange={(event) => {
+                  const next = event.target.checked
+                  if (next && hidesPrivate) void hide()
+                  else void update({ private: next }, { private: next })
+                }}
               />
               <span className="grid gap-0.5">
                 <span className="font-medium">{t('privateTitle')}</span>
-                <span className="text-pretty text-muted">{t('privateHint')}</span>
+                <span className="text-pretty text-muted">
+                  {t(hidesPrivate ? 'privateHintHidden' : 'privateHint')}
+                </span>
               </span>
             </label>
           </div>

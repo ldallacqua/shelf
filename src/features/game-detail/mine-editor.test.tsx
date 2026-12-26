@@ -1,8 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { EditPatch, OwnerGame } from '@/domain/library/editing'
+import { accountChanged, forgetAccount } from '@/features/owner/account'
 import { today } from '@/features/owner/fields'
 import type * as LibraryChange from '@/features/owner/library-change'
 import { announceChange } from '@/features/owner/library-change'
@@ -222,6 +223,45 @@ describe('MineEditor, a game only I see (spec 11.1)', () => {
     await waitFor(() => expect(toggle).toBeChecked())
     await userEvent.click(toggle)
     expect(client.update).toHaveBeenLastCalledWith('entry-secret', { private: false })
+  })
+})
+
+describe('MineEditor, while I hide my private games from myself (spec 11.1)', () => {
+  beforeEach(() => {
+    accountChanged({ handle: 'sample', name: 'Sample', shelfPublic: true, hidePrivate: true })
+  })
+  afterEach(() => forgetAccount())
+
+  it('says it will leave, then leaves, with the way back in a notice that names no game', async () => {
+    server.games.set('veiled', { ...wished('veiled', []), status: 'backlog' })
+    const onRemoved = vi.fn()
+    renderWithIntl(
+      <MineEditor slug="veiled" level="h3" minor="h4" onRemoved={onRemoved} fallback={null} />,
+    )
+    const toggle = await screen.findByRole('switch', { name: /hides this one from you too/ })
+    await userEvent.click(toggle)
+    expect(client.update).toHaveBeenCalledWith('entry-veiled', { private: true })
+    expect(onRemoved).toHaveBeenCalled()
+    const [notice] = notices.notify.mock.lastCall!
+    expect(notice.message).toBe('Marked private and hidden from you.')
+
+    await act(async () => notice.actions[0].run())
+    expect(client.update).toHaveBeenLastCalledWith('entry-veiled', { private: false })
+    expect(notices.notify).toHaveBeenLastCalledWith({ message: 'It is no longer private.' })
+  })
+
+  it('stays, saying why, when it cannot be saved', async () => {
+    server.games.set('veiled-2', { ...wished('veiled-2', []), status: 'backlog' })
+    client.update.mockResolvedValueOnce({ ok: false, reason: 'failed' } as never)
+    const onRemoved = vi.fn()
+    renderWithIntl(
+      <MineEditor slug="veiled-2" level="h3" minor="h4" onRemoved={onRemoved} fallback={null} />,
+    )
+    const toggle = await screen.findByRole('switch', { name: /^Private/ })
+    await userEvent.click(toggle)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(toggle).not.toBeChecked()
+    expect(onRemoved).not.toHaveBeenCalled()
   })
 })
 

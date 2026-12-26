@@ -15,7 +15,7 @@ import { CHOICE_SHOWS_MS } from './face-off'
 vi.mock('@/i18n/navigation', () => import('@/test/navigation'))
 
 let who: AccountState = { status: 'checking' }
-vi.mock('@/features/owner/account', () => ({ useAccount: () => who }))
+vi.mock('@/features/owner/account', () => ({ useAccount: () => who, useOwnView: () => 0 }))
 
 const announced = vi.hoisted(() => vi.fn())
 vi.mock('@/features/owner/library-change', () => ({ announceChange: announced }))

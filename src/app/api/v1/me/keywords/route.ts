@@ -6,7 +6,7 @@ import { readMyKeywordsFile } from '@/server/services/library'
 export async function GET(request: Request) {
   const { account } = await checkAccount(request.headers)
   if (!account) return failure(401, 'not-signed-in', 'Sign in first.')
-  return new Response(await readMyKeywordsFile(account.id), {
+  return new Response(await readMyKeywordsFile(account), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'private, no-store',

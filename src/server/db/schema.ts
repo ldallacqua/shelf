@@ -791,6 +791,11 @@ export const users = sqliteTable('users', {
   /** Whether anyone may see the shelf, or only its owner. The owner chooses. */
   shelfPublic: integer({ mode: 'boolean' }).notNull().default(true),
   /**
+   * The owner's own private games are left out of what the owner sees too, on every device
+   * (spec 11.1). The owner chooses, in Settings.
+   */
+  hidePrivate: integer({ mode: 'boolean' }).notNull().default(false),
+  /**
    * Every game on this account's shelf is asked about again each day, not only
    * its turn in the daily hundred (architecture, section 8). Set for the
    * owner's own account, at the owner's word; nobody can set it from the site.

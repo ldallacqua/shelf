@@ -13,7 +13,11 @@ vi.mock('@/i18n/navigation', () => import('@/test/navigation'))
 
 let who: AccountState
 const waitingChanged = vi.hoisted(() => vi.fn())
-vi.mock('@/features/owner/account', () => ({ useAccount: () => who, waitingChanged }))
+vi.mock('@/features/owner/account', () => ({
+  useAccount: () => who,
+  useOwnView: () => 0,
+  waitingChanged,
+}))
 
 const notices: Omit<Notice, 'id'>[] = []
 vi.mock('@/features/shell/notices', () => ({

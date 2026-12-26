@@ -115,6 +115,8 @@ const createAuth = () => {
       additionalFields: {
         // Chosen at sign-up, Public picked for you (ADR 004); changed on the account page.
         shelfPublic: { type: 'boolean', required: false, defaultValue: true, input: true },
+        // Changed in Settings only (spec 11.1), through `changeMyAccount`.
+        hidePrivate: { type: 'boolean', required: false, defaultValue: false, input: false },
       },
       // The account and everything in its library. Asked for with the password.
       deleteUser: {

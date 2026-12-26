@@ -11,9 +11,10 @@ import { sortByTitle } from '@/domain/library/sort'
 import { trophyWall, type TrophyWall } from '@/domain/library/trophies'
 import type { Measure } from '@/domain/library/trophy-taste'
 import type { GameKeywords } from '@/domain/query/evaluate'
+import type { Account } from '@/server/auth/account'
 import { database } from '@/server/db/client'
 import { libraries, users } from '@/server/db/schema'
-import { readGameExtras, readKeywords, readLibrary } from '@/server/library/read'
+import { isPrivateGame, readGameExtras, readKeywords, readLibrary } from '@/server/library/read'
 import { readVersion } from '@/server/library/store'
 import { DIRECTORY_TAG, handleTag, keyTag, libraryTag } from '@/server/services/tags'
 
@@ -154,9 +155,15 @@ export const getTrophyWall = async (
   })
 }
 
-/** A private library whole, for its own account only, read fresh and kept nowhere. */
-export const readMyLibrary = async (libraryId: string): Promise<Library> =>
-  inTitleOrder(await readLibrary(database(), libraryId, { mine: true }))
+/** Whose own library is read, and whether that account hides its private games from itself. */
+export type Mine = Pick<Account, 'id' | 'hidePrivate'>
+
+/**
+ * One's own library whole, for its own account only, read fresh and kept nowhere: its private
+ * games among them, unless the account hides them from itself too (spec 11.1).
+ */
+export const readMyLibrary = async ({ id, hidePrivate }: Mine): Promise<Library> =>
+  inTitleOrder(await readLibrary(database(), id, { mine: !hidePrivate }))
 
 /** A library as its file's text: what the browser fetches once, then filters and sorts on the device. */
 export const libraryFile = (library: Library): string => JSON.stringify(encodeLibrary(library))
@@ -202,9 +209,9 @@ export const getKeywordsFile = async (
   return { version, json: JSON.stringify(encodeKeywords(version, keywords)) }
 }
 
-/** One's own keywords file, its private games' included, for its own account only, kept nowhere. */
-export const readMyKeywordsFile = async (libraryId: string): Promise<string> => {
-  const { version, keywords } = await keywordsOf(libraryId, { mine: true })
+/** One's own keywords file, of the games `readMyLibrary` has, for its own account only, kept nowhere. */
+export const readMyKeywordsFile = async ({ id, hidePrivate }: Mine): Promise<string> => {
+  const { version, keywords } = await keywordsOf(id, { mine: !hidePrivate })
   return JSON.stringify(encodeKeywords(version, keywords))
 }
 
@@ -236,11 +243,13 @@ export const getGamePage = async (
   return gamePageIn(await getLibrary(libraryId), libraryId, slug)
 }
 
-/** A game's page in a private library, for its own account only, kept nowhere. */
-export const readMyGamePage = async (
-  libraryId: string,
-  slug: string,
-): Promise<GamePage | undefined> => gamePageIn(await readMyLibrary(libraryId), libraryId, slug)
+/** A game's page in one's own library, for its own account only, kept nowhere. */
+export const readMyGamePage = async (mine: Mine, slug: string): Promise<GamePage | undefined> =>
+  gamePageIn(await readMyLibrary(mine), mine.id, slug)
+
+/** Whether this address is a private game its own account hides from itself (spec 11.1). */
+export const hidesFromMe = async ({ id, hidePrivate }: Mine, slug: string): Promise<boolean> =>
+  hidePrivate && (await isPrivateGame(database(), id, slug))
 
 /**
  * Where a game's facts live for a public library's current version: what

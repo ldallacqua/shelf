@@ -11,7 +11,7 @@ import type { Status } from '@/domain/library/values'
 import { editClient } from '@/features/game-detail/edit-client'
 import { libraryHref } from '@/features/library/shelf-address'
 import { useAdult } from '@/features/library/use-preference'
-import { useAccount } from '@/features/owner/account'
+import { useAccount, useOwnView } from '@/features/owner/account'
 import { announceChange } from '@/features/owner/library-change'
 import { EmptyLedge } from '@/features/shell/empty-ledge'
 import { Link } from '@/i18n/navigation'
@@ -312,6 +312,7 @@ export function DuelPage() {
   const account = useTranslations('AccountPage')
   const locale = useLocale()
   const who = useAccount('checking')
+  const ownView = useOwnView()
   return (
     <>
       <h1 className="pt-10 title text-3xl sm:pt-14 sm:text-5xl">{t('title')}</h1>
@@ -330,7 +331,7 @@ export function DuelPage() {
       ) : who.status === 'checking' ? (
         <DuelGhosts />
       ) : (
-        <SignedInDuel handle={who.handle} />
+        <SignedInDuel key={ownView} handle={who.handle} />
       )}
     </>
   )

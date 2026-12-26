@@ -8,7 +8,7 @@ import { fold } from '@/domain/query/evaluate'
 import { BringBack } from '@/features/add-game/bring-back'
 import { Cover } from '@/features/library/cover'
 import { libraryHref } from '@/features/library/shelf-address'
-import { useAccount } from '@/features/owner/account'
+import { useAccount, useOwnView } from '@/features/owner/account'
 import { Link } from '@/i18n/navigation'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/field'
@@ -36,6 +36,7 @@ export function Archived() {
   const account = useTranslations('AccountPage')
   const locale = useLocale()
   const who = useAccount('checking')
+  const ownView = useOwnView()
 
   if (who.status === 'visitor') {
     return (
@@ -59,7 +60,7 @@ export function Archived() {
       </>
     )
   }
-  return <ArchivedList handle={who.handle} />
+  return <ArchivedList key={ownView} handle={who.handle} />
 }
 
 /** The list on its way, under the words that say what it is. */

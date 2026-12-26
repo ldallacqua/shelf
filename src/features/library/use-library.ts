@@ -72,7 +72,10 @@ export function useLibrary(
 ): LibraryState {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{ key: string; library?: Library; failed?: boolean }>()
-  const key = `${version}:${attempt}`
+  // A public shelf's own account turns to its own files once the browser knows whose it is, which
+  // may be after the public one was asked for (spec 11.1): that is another file to read.
+  const from = files.kind === 'public' ? files.key : 'mine'
+  const key = `${from}:${version}:${attempt}`
 
   useEffect(() => {
     let current = true
@@ -92,7 +95,7 @@ export function useLibrary(
       current = false
     }
     // `prepare` is whatever it was when the request was made: it only saves work.
-    // A shelf's files are the same for as long as its page is open.
+    // `key` says which file, by its address.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, key])
 

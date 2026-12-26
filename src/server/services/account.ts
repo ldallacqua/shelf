@@ -10,25 +10,26 @@ import type { Refusal } from '@/domain/library/adding'
 import type { Account } from '@/server/auth/account'
 import { database } from '@/server/db/client'
 import { libraries, users } from '@/server/db/schema'
-import { bumpVersion, newLibraryKey } from '@/server/library/store'
+import { bumpVersion, newLibraryKey, readVersion } from '@/server/library/store'
 import { forAccount } from '@/server/services/for-account'
 import { DIRECTORY_TAG, handleTag, libraryTag, shelvesTag } from '@/server/services/tags'
 
 /**
- * An account's own settings (ADR 004): its name, its handle, and whether its
- * shelf is public. Each change expires every cached page that shows it.
+ * An account's own settings (ADR 004): its name, its handle, whether its
+ * shelf is public, and whether it sees its own private games (spec 11.1). Each change expires every cached page that shows it.
  */
 
 export const accountPatch = z.object({
   name: z.string().trim().min(1).max(NAME_MAX).optional(),
   handle: z.string().trim().toLowerCase().optional(),
   shelfPublic: z.boolean().optional(),
+  hidePrivate: z.boolean().optional(),
 })
 
 export type AccountPatch = z.infer<typeof accountPatch>
 
 export type AccountChange =
-  | { ok: true; account: Account }
+  | { ok: true; account: Account; version: number }
   | Refusal
   | { ok: false; reason: 'handle'; problem: HandleProblem | 'taken' }
 
@@ -55,7 +56,7 @@ const handleTaken = async (handle: string, by: string): Promise<boolean> => {
 }
 
 /**
- * Changes the signed-in account's name, handle or visibility. Going private
+ * Changes the signed-in account's name, handle, visibility or view of its private games. Going private
  * gives the library a new key and version: the files a visitor could have
  * reached are at addresses that now lead nowhere (ADR 004).
  */
@@ -81,6 +82,7 @@ export const changeMyAccount = async (input: unknown): Promise<AccountChange> =>
           ...(patch.name === undefined ? {} : { name: patch.name }),
           ...(patch.handle === undefined ? {} : { username: patch.handle }),
           ...(patch.shelfPublic === undefined ? {} : { shelfPublic: patch.shelfPublic }),
+          ...(patch.hidePrivate === undefined ? {} : { hidePrivate: patch.hidePrivate }),
           updatedAt: new Date(),
         })
         .where(eq(users.id, account.id))
@@ -98,14 +100,15 @@ export const changeMyAccount = async (input: unknown): Promise<AccountChange> =>
       ...(patch.name === undefined ? {} : { name: patch.name }),
       ...(patch.handle === undefined ? {} : { handle: patch.handle }),
       ...(patch.shelfPublic === undefined ? {} : { shelfPublic: patch.shelfPublic }),
+      ...(patch.hidePrivate === undefined ? {} : { hidePrivate: patch.hidePrivate }),
     }
     expire(account, account.handle, changed.handle)
-    return changed
+    return { account: changed, version: await readVersion(db, account.id) }
   }, true)
 
   if (!done.ok) return done
   if (done.value === 'taken') return { ok: false, reason: 'handle', problem: 'taken' }
-  return { ok: true, account: done.value }
+  return { ok: true, ...done.value }
 }
 
 /** Whether a handle can be had, for the sign-up form as it is typed. */

@@ -20,7 +20,7 @@ import type { Status } from '@/domain/library/values'
 import { Cover } from '@/features/library/cover'
 import { gameHref, libraryHref } from '@/features/library/shelf-address'
 import { StatusMark } from '@/features/library/status-mark'
-import { useAccount, waitingChanged } from '@/features/owner/account'
+import { useAccount, useOwnView, waitingChanged } from '@/features/owner/account'
 import { SavedRating } from '@/features/owner/fields'
 import { announceChange } from '@/features/owner/library-change'
 import { FindIt } from '@/features/platforms/find-it'
@@ -997,6 +997,7 @@ export function PlaceGames() {
   const account = useTranslations('AccountPage')
   const locale = useLocale()
   const who = useAccount('checking')
+  const ownView = useOwnView()
 
   if (who.status === 'visitor') {
     return (
@@ -1017,7 +1018,11 @@ export function PlaceGames() {
     <>
       <OrganizeTabs current="unsorted" />
       <p className="mt-6 max-w-2xl text-pretty text-muted">{t('intro')}</p>
-      {who.status === 'checking' ? <PlacingGhosts /> : <PlacingList handle={who.handle} />}
+      {who.status === 'checking' ? (
+        <PlacingGhosts />
+      ) : (
+        <PlacingList key={ownView} handle={who.handle} />
+      )}
     </>
   )
 }

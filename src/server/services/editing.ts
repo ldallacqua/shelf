@@ -48,7 +48,12 @@ import { forAccount } from '@/server/services/for-account'
  * the shelf changes with it.
  */
 
-export const createEditing = (db: Db, libraryId: string) => {
+export const createEditing = (
+  db: Db,
+  libraryId: string,
+  /** Whether its own lists leave its private games out too (spec 11.1). A game asked for by name is still read. */
+  { hidePrivate = false }: { hidePrivate?: boolean } = {},
+) => {
   const changed = async (): Promise<Changed> => ({ version: await readVersion(db, libraryId) })
 
   /** An entry by its id, or by any of its versions' addresses. */
@@ -162,8 +167,8 @@ export const createEditing = (db: Db, libraryId: string) => {
     archive,
     bringBack,
     separate,
-    archived: (): Promise<ArchivedGame[]> => readArchived(db, libraryId),
-    storeHours: (): Promise<StoreHoursGame[]> => readStoreHours(db, libraryId),
+    archived: (): Promise<ArchivedGame[]> => readArchived(db, libraryId, { hidePrivate }),
+    storeHours: (): Promise<StoreHoursGame[]> => readStoreHours(db, libraryId, { hidePrivate }),
   }
 }
 
@@ -189,7 +194,8 @@ const checked =
     const parsed = shape.safeParse(args)
     if (!parsed.success) return refuse()
     return forAccount(
-      (account) => run(createEditing(database(), account.id), ...(parsed.data as z.infer<Shape>)),
+      (account) =>
+        run(createEditing(database(), account.id, account), ...(parsed.data as z.infer<Shape>)),
       writes,
     )
   }
