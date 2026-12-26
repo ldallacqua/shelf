@@ -8,7 +8,8 @@
 // Como somem: toda lista da biblioteca (coleções, Página inicial, recentes, coleções dinâmicas)
 // pergunta ao jogo `BIsAppBlocked()`, que é o filtro do Modo Família. Com o botão ligado, a nossa
 // versão responde "bloqueado" para os jogos adultos. Nada é gravado: coleções e Ocultos continuam
-// iguais, nada vai para a nuvem e vale só neste PC.
+// iguais, nada vai para a nuvem e vale só neste PC. Com "Esconder em outros aparelhos", os mesmos
+// jogos também entram na coleção Ocultos da conta (frontend/steam-hidden.ts).
 //
 // Para as listas reagirem na hora: toda lista "visível" da Steam consulta a coleção Ocultos para
 // cada jogo. Trocar o conjunto dela por uma cópia igual faz a Steam recalcular as listas.
@@ -26,6 +27,7 @@ import {
 import { notify } from './collections';
 import { findOwner, hookMethod } from './method-hook';
 import { readPreference, writePreference } from './preferences';
+import { startSteamHidden, syncSteamHidden } from './steam-hidden';
 
 const PATCHED = '__saveStateAdultPatched';
 const PRIVATE_PATCHED = '__saveStatePrivatePatched';
@@ -165,6 +167,13 @@ export function hideAdultNow(navigate: (path: string) => void): boolean {
   return true;
 }
 
+/** O que "Esconder em outros aparelhos" deve ocultar na Steam agora (contrato em steam-hidden.ts). */
+function wantedInSteam(): Overview[] | null | undefined {
+  if (!hide) return null;
+  if (state !== 'ok') return undefined;
+  return (appStore()?.allApps ?? []).filter((ov) => ov && ov.visible_in_game_list !== false && isFiltered(ov));
+}
+
 function install() {
   if (state !== 'pending') return;
   let sample: Overview | undefined;
@@ -178,6 +187,7 @@ function install() {
   const owner = findOwner(sample, 'BIsAppBlocked');
   if (owner?.[PATCHED]) {
     state = 'ok';
+    startSteamHidden(wantedInSteam);
     return;
   }
   const ok =
@@ -192,11 +202,12 @@ function install() {
   if (owner) owner[PATCHED] = true;
   state = ok ? 'ok' : 'failed';
   if (ok) installPrivateHook();
+  const shownAgain = startSteamHidden(wantedInSteam);
   if (!ok) {
     console.warn('[save-state-steam] não deu para ligar o filtro de jogos adultos nesta versão da Steam');
   } else {
     console.log('[save-state-steam] filtro de jogos adultos pronto' + (hide ? ' (escondendo)' : ''));
-    if (hide) refreshLibrary();
+    if (hide || shownAgain) refreshLibrary();
   }
   notify();
 }
@@ -226,6 +237,7 @@ function installPrivateHook() {
         const result = fn.apply(bindTo ?? this, args);
         notify(); // a lista de privados nas configurações
         if (hide && hidePrivate && state === 'ok') {
+          syncSteamHidden(true);
           try {
             refreshLibrary(true); // marcar esconde, desmarcar mostra
           } catch (e) {
@@ -343,6 +355,7 @@ export function setHideAdult(v: boolean) {
   writePreference('hide-adult', v);
   shareHide();
   install();
+  syncSteamHidden(); // antes de recalcular: ao mostrar, os jogos já saíram de Ocultos
   if (state === 'ok') refreshLibrary();
   notify();
 }
@@ -351,6 +364,7 @@ export function setHideAdult(v: boolean) {
 export function setHidePrivate(v: boolean) {
   hidePrivate = v;
   writePreference('hide-private', v);
+  syncSteamHidden(true);
   if (hide && state === 'ok') refreshLibrary(!v);
   notify();
 }

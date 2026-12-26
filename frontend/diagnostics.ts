@@ -23,6 +23,7 @@ import { getExclusiveHookState, getStatusDefs, isExclusiveEnforced, readUserColl
 import { strings } from './localization';
 import { getPatchScan, missingPatchesFor, subscribePatchScan } from './patch-check';
 import { readPreference } from './preferences';
+import { getSteamHiddenInfo, isHidingInSteam } from './steam-hidden';
 import { hasSteamKeyboardPause } from './steam-keyboard';
 
 const { common, diagnostics: text, labels } = strings;
@@ -311,6 +312,19 @@ function privateCheck(): Check {
   return { id, label, tone: 'ok', value: text.active, note };
 }
 
+// Esconder em outros aparelhos: a coleção Ocultos da conta. A nota leva só quantos jogos, nunca quais.
+function hideInSteamCheck(): Check {
+  const id = 'hideInSteam';
+  const label = labels.hideInSteam;
+  const { state, count } = getSteamHiddenInfo();
+  const note = `marked=${count}`;
+  if (state === 'stuck') return { id, label, tone: 'error', value: text.failed, hint: text.hideInSteamStuck, note };
+  if (!isHidingInSteam()) return { id, label, tone: 'off', value: common.off };
+  if (state === 'failed') return { id, label, tone: 'error', value: text.failed, hint: text.hideInSteamFailed, note };
+  if (state === 'waiting') return { id, label, tone: 'waiting', value: text.loadingSurface, hint: text.hideInSteamWaiting, note };
+  return { id, label, tone: 'ok', value: text.active, note };
+}
+
 // ---------- Esconder ao abrir a Steam (backend) ----------
 // O backend grava a hora em que escondeu os jogos. Vale se for desta sessão: entre o backend e o
 // frontend carregarem, a Steam leva segundos, no máximo alguns minutos.
@@ -443,6 +457,7 @@ export function getChecks(): Check[] {
     safe('private', privateCheck),
     safe('notifications', () => surfaceCheck('notifications')),
     safe('store', storeCheck),
+    safe('hideInSteam', hideInSteamCheck),
     safe('hideOnStart', hideOnStartCheck),
     safe('keyboard', keyboardCheck),
     safe('scores', scoresCheck),

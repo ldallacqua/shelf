@@ -216,6 +216,35 @@
   const D = window.__DATA;
   const saves = [];
 
+  // Relógio dos modos steam-hidden: os intervalos longos (de 10 s para cima) só andam com advance().
+  let clockOffset = 0;
+  const longTimers = new Map();
+  const STEAM_HIDDEN = location.hash.includes('steam-hidden');
+  if (STEAM_HIDDEN) {
+    const realNow = Date.now.bind(Date);
+    const realSet = window.setTimeout.bind(window);
+    const realClear = window.clearTimeout.bind(window);
+    let nextId = 1e9;
+    Date.now = () => realNow() + clockOffset;
+    window.setTimeout = (fn, ms = 0, ...args) => {
+      if (ms < 10_000) return realSet(fn, ms, ...args);
+      longTimers.set(++nextId, { fn, due: Date.now() + ms });
+      return nextId;
+    };
+    window.clearTimeout = (id) => (longTimers.delete(id) ? undefined : realClear(id));
+    // Conta e nuvem da Steam: a primeira sincronização da sessão ainda não terminou.
+    window.App = { m_CurrentUser: { strSteamID: 'conta-a' } };
+    window.cloudStorageInternalState = { m_nLastSuccessfulSyncTime: undefined, m_nRequestFailures: 0 };
+  }
+  const advance = (ms) => {
+    clockOffset += ms;
+    for (const [id, t] of [...longTimers]) {
+      if (t.due > Date.now()) continue;
+      longTimers.delete(id);
+      t.fn();
+    }
+  };
+
   // ---------- jogos (CAppOverview do sp.js) ----------
   // BIsAppBlocked fica na classe base e pergunta ao Modo Família (aqui: desligado).
   const parental = { BIsAppBlocked: () => false };
@@ -2248,6 +2277,168 @@
     document.getElementById('results').textContent = out.join('\n');
   }
 
+  // Esconder em outros aparelhos (modo steam-hidden): a Steam abre com o filtro e a opção ligados.
+  // O usuário já tinha ocultado 900015 (comum) e 900010 (adulto); faltam 900012 (adulto) e 900002 (privado).
+  async function runSteamHiddenTests() {
+    const out = [];
+    let fails = 0;
+    const check = (name, cond, extra) => {
+      if (!cond) fails++;
+      out.push(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? `  — ${extra}` : ''}`);
+    };
+    const cloud = window.cloudStorageInternalState;
+    const hidden = window.collectionStore.GetCollection('hidden');
+    const inHidden = () => [...hidden.apps].sort().join();
+    const writes = () => saves.filter((id) => id === 'hidden').length;
+    const ledger = () => JSON.parse(localStorage.getItem('save-state-steam:steam-hidden-apps') || '{}');
+    const mine = () => [...(ledger()[window.App.m_CurrentUser.strSteamID] ?? [])].sort().join();
+    const toggle = async (label) => {
+      fieldOf(m.div, label).querySelector('[data-toggle]').click();
+      await wait();
+    };
+    const ADULT = 'Esconder jogos adultos';
+    const PRIVATE = 'Esconder também os privados';
+    const DEVICES = 'Esconder em outros aparelhos';
+    const status = () => fieldOf(m.div, DEVICES)?.querySelector('[role="status"]')?.textContent ?? '';
+    const BY_USER = '900010,900015';
+    const ALL = '900002,900010,900012,900015';
+
+    await wait(300);
+    const m = mount(settingsPanel().content);
+    await wait(80);
+    await openDiag(m.div);
+    const diag = () => diagOf(m.div, 'Outros aparelhos');
+
+    check('ao abrir: escondidos neste PC na hora, sem gravar nada na conta', ov(900012).BIsAppBlocked() && ov(900002).BIsAppBlocked() && writes() === 0);
+    check('ao abrir: a opção diz que está aguardando', /Aguardando/.test(status()) && diag()?.tone === 'waiting', status());
+    advance(16_000);
+    await wait();
+    check('sem a primeira sincronização da nuvem, continua sem gravar', writes() === 0 && /Aguardando/.test(status()));
+    cloud.m_nLastSuccessfulSyncTime = 1;
+    advance(31_000);
+    await wait();
+    check('depois da sincronização, todos os jogos entram em Ocultos numa gravação só', writes() === 1 && inHidden() === ALL, `${writes()} · ${inHidden()}`);
+    check('a anotação tem só os jogos que o plugin marcou, na conta certa', mine() === '900002,900012' && Object.keys(ledger()).join() === 'conta-a', JSON.stringify(ledger()));
+    check('configurações e diagnóstico mostram quantos', status() === '2 jogos colocados em Ocultos.' && diag()?.tone === 'ok', status());
+    advance(600_000);
+    await wait();
+    check('parado, não grava de novo nem deixa timer', writes() === 1 && longTimers.size === 0, `${writes()} · ${longTimers.size}`);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ctrlKey: true, shiftKey: true, key: 'A', code: 'KeyA' }));
+    await wait();
+    check('Ctrl+Shift+A tira de Ocultos só os que o plugin marcou, na hora e numa gravação', writes() === 2 && inHidden() === BY_USER && mine() === '', `${writes()} · ${inHidden()}`);
+    check('os jogos voltam às coleções, com o cabeçalho certo',
+      ['MAYBE', 'IGNORED'].every((n) => byName(n).visibleApps.length === 1 && ui.headers[byName(n).id] === '(1)'), `${ui.headers[byName('MAYBE').id]} ${ui.headers[byName('IGNORED').id]}`);
+
+    advance(31_000);
+    await toggle(ADULT);
+    check('esconder de novo depois do intervalo marca na hora', writes() === 3 && inHidden() === ALL, String(writes()));
+    await toggle(ADULT);
+    const before = writes();
+    for (let i = 0; i < 9; i++) await toggle(ADULT);
+    check('ligar e desligar em sequência não grava nada, e esconde neste PC na hora',
+      writes() === before && ov(900012).BIsAppBlocked() && inHidden() === BY_USER && /Aguardando/.test(status()), `${before} → ${writes()}`);
+    advance(31_000);
+    await wait();
+    check('passado o intervalo, só o estado final vira uma gravação', writes() === before + 1 && inHidden() === ALL, `${before} → ${writes()}`);
+
+    // Privados: só eles saem; o que a Steam ainda não carregou fica anotado.
+    let w = writes();
+    await toggle(PRIVATE);
+    check('tirar os privados do filtro tira só eles de Ocultos', writes() === w + 1 && inHidden() === '900010,900012,900015' && mine() === '900012', inHidden());
+    await toggle(PRIVATE);
+    advance(31_000);
+    await wait();
+    check('incluir os privados de novo os marca', inHidden() === ALL);
+    w = writes();
+    const unloaded = overviews.get(900012);
+    overviews.delete(900012);
+    window.appStore.UpdatePrivateApps(new Set([900002]));
+    await wait();
+    overviews.set(900012, unloaded);
+    check('um jogo que a Steam ainda não carregou não é desmarcado', writes() === w && inHidden() === ALL && mine() === '900002,900012', inHidden());
+
+    // Tirado de Ocultos por outro aparelho: vale a escolha do usuário até o próximo "esconder".
+    hidden.m_setAddedManually.delete(900012);
+    hidden.UpdateAllApps();
+    window.appStore.UpdatePrivateApps(new Set([900002, 900012]));
+    advance(31_000);
+    await wait();
+    check('um jogo tirado de Ocultos em outro aparelho não é marcado de novo', writes() === w && !hidden.apps.has(900012), inHidden());
+    await toggle(ADULT);
+    check('mostrar limpa a anotação inteira', inHidden() === BY_USER && mine() === '');
+
+    // A nuvem está falhando: não insiste.
+    advance(31_000);
+    w = writes();
+    cloud.m_nRequestFailures = 2;
+    await toggle(ADULT);
+    advance(31_000);
+    advance(31_000);
+    await wait();
+    check('com a nuvem falhando, não grava e segue aguardando', writes() === w && longTimers.size === 1 && diag()?.tone === 'waiting', JSON.stringify(diag()));
+    cloud.m_nRequestFailures = 0;
+    advance(31_000);
+    await wait();
+    check('quando a nuvem volta, grava uma vez', writes() === w + 1 && inHidden() === ALL);
+
+    w = writes();
+    await toggle(DEVICES);
+    check('desligar a opção tira os jogos de Ocultos, mas eles continuam escondidos neste PC',
+      writes() === w + 1 && inHidden() === BY_USER && ov(900012).BIsAppBlocked() && status() === '' && diag()?.tone === 'off', inHidden());
+    advance(31_000);
+    await toggle(DEVICES);
+    check('ligar a opção com o filtro ligado marca na hora', inHidden() === ALL && localStorage.getItem('save-state-steam:hide-in-steam') === 'true');
+
+    // Outra conta da Steam neste PC: a anotação da primeira fica guardada.
+    hidden.m_setAddedManually = new Set([900015]);
+    hidden.UpdateAllApps();
+    window.App.m_CurrentUser.strSteamID = 'conta-b';
+    advance(31_000);
+    await toggle(ADULT);
+    check('outra conta não mexe na anotação da primeira', inHidden() === '900015' && ledger()['conta-a']?.length === 2, JSON.stringify(ledger()));
+
+    // Falhas: esconder neste PC nunca depende da conta.
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.endsWith('steam-hidden-apps')) throw new Error('simulado: sem espaço');
+      return setItem.call(this, key, value);
+    };
+    const error = console.error;
+    console.error = () => {};
+    w = writes();
+    await toggle(ADULT);
+    check('sem conseguir anotar, não marca nada na conta e avisa', writes() === w && ov(900012).BIsAppBlocked() && /só neste PC/.test(status()), status());
+    Storage.prototype.setItem = setItem;
+    console.error = error;
+    await toggle(ADULT);
+    hidden.bAllowsDragAndDrop = false;
+    advance(31_000);
+    await toggle(ADULT);
+    check('sem a coleção Ocultos, esconde neste PC e o diagnóstico acusa', ov(900012).BIsAppBlocked() && writes() === w && diag()?.tone === 'error', JSON.stringify(diag()));
+    hidden.bAllowsDragAndDrop = true;
+    await toggle(DEVICES);
+    await toggle(DEVICES);
+    advance(31_000);
+    await wait();
+    check('desligar e ligar a opção tenta de novo', hidden.apps.has(900012) && hidden.apps.has(900002) && diag()?.tone === 'ok', inHidden());
+    hidden.bAllowsDragAndDrop = false;
+    w = writes();
+    await toggle(ADULT);
+    check('se a Steam não tira os jogos de Ocultos ao mostrar, o card e o diagnóstico avisam e a anotação fica',
+      writes() === w && /podem continuar lá/.test(status()) && diag()?.tone === 'error' && mine() !== '', status());
+    await toggle(DEVICES);
+    check('o aviso continua com a opção desligada', /podem continuar lá/.test(status()) && diag()?.tone === 'error');
+    hidden.bAllowsDragAndDrop = true;
+    await toggle(PRIVATE);
+    check('na próxima mudança, tenta de novo e o aviso some', inHidden() === '900015' && mine() === '' && status() === '' && diag()?.tone === 'off', inHidden());
+    m.unmount();
+
+    out.unshift(`${fails === 0 ? 'ALL PASS' : `${fails} FAIL`} (${out.length} checks)`);
+    document.title = fails === 0 ? 'PASS' : 'FAIL';
+    document.getElementById('results').textContent = out.join('\n');
+  }
+
   // Arquivo de notas estragado (modo scores-locked): a edição fica travada e nada é gravado por cima.
   async function runScoreLockTests() {
     const out = [];
@@ -2459,6 +2650,8 @@
   //   settings: tudo funcionando, com os detalhes, a lista de jogos adultos abertos e o CSV salvo
   //   settings-problems: erro no selo, menu sem peças, coleção travada, um jogo em dois status e o CSV sem gravar
   //   settings-copy-failed: cópia negada, relatório para copiar à mão
+  //   settings-steam-hidden: jogos também em Ocultos · -waiting: aguardando a nuvem · -failed: a Steam não deixou
+  //     · -stuck: ao mostrar, a Steam não tirou os jogos de Ocultos
   //   settings-unpatched: a Steam abriu sem os patches (nada inserido por eles foi desenhado)
   async function renderSettings(mode) {
     document.getElementById('results').remove();
@@ -2514,6 +2707,17 @@
       exportField?.querySelector('[data-dialog-button]')?.click();
       await wait(80);
     }
+    if (STEAM_HIDDEN) {
+      if (mode === 'settings-steam-hidden-failed') window.collectionStore.GetCollection('hidden').bAllowsDragAndDrop = false;
+      if (mode !== 'settings-steam-hidden-waiting') window.cloudStorageInternalState.m_nLastSuccessfulSyncTime = 1;
+      advance(16_000);
+      if (mode === 'settings-steam-hidden-stuck') {
+        window.collectionStore.GetCollection('hidden').bAllowsDragAndDrop = false;
+        (fieldOf(document.body, 'Esconder jogos adultos') ?? fieldOf(document.body, 'Hide adult games')).querySelector('[data-toggle]').click();
+      }
+      document.querySelector('.ss-diag-head .ss-set-link')?.click();
+      await wait(80);
+    }
     if (mode === 'settings-copy-failed') {
       stubClipboard(null);
       document.execCommand = () => false;
@@ -2530,6 +2734,7 @@
       else if (mode === 'patches-missing') runPatchTests().catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
       else if (mode === 'patches-esm') runEsmPatchTests().catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
       else if (mode === 'scores-locked') runScoreLockTests().catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
+      else if (mode === 'steam-hidden') runSteamHiddenTests().catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
       else if (mode.startsWith('start-hidden')) runStartTests(mode).catch((e) => { document.title = 'FAIL'; document.getElementById('results').textContent = 'ERRO: ' + (e && e.stack || e); });
       else if (mode.startsWith('settings')) renderSettings(mode);
       else if (mode === 'context') renderContextMenu();
@@ -2545,6 +2750,12 @@
     pluginConfigStore[window.__PLUGIN_ID] = location.hash === '#start-hidden'
       ? { hideOnStart: true, hideAdult: true, hiddenOnStartAt: Date.now() - 5000 }
       : { hideOnStart: true, hideAdult: false, hiddenOnStartAt: Date.now() - 3 * 86_400_000 };
+  }
+  if (STEAM_HIDDEN) {
+    for (const name of ['hide-adult', 'hide-private', 'hide-in-steam']) localStorage.setItem('save-state-steam:' + name, 'true');
+    const hidden = window.collectionStore.GetCollection('hidden');
+    hidden.m_setAddedManually.add(900010);
+    hidden.UpdateAllApps();
   }
   if (location.hash === '#test') {
     storageReady = false;

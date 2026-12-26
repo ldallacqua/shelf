@@ -57,6 +57,7 @@ import {
 import { canOpenFolder, exportGames, openFolder } from './export';
 import { getLibraryViewVersion, getRowArt, ROW_ART_MODES, RowArtMode, setRowArt, subscribeLibraryView } from './library-view';
 import { strings } from './localization';
+import { getSteamHiddenInfo, isHidingInSteam, setHideInSteam } from './steam-hidden';
 
 const { common, guide: guideText, settings: text } = strings;
 
@@ -404,6 +405,39 @@ function PrivateSection() {
 }
 
 // =====================================================================
+// Esconder em outros aparelhos: os mesmos jogos entram na coleção Ocultos da conta
+// =====================================================================
+function HideInSteamSection() {
+  const available = isAdultFilterAvailable();
+  const on = isHidingInSteam();
+  const { state, count } = getSteamHiddenInfo();
+  // Jogos que ficaram em Ocultos ao mostrar: avisa mesmo com o filtro ou a opção desligados.
+  const active = on && isHidingAdult();
+  const problem = state === 'stuck' ? text.hideInSteamStuck : active && state === 'failed' ? text.hideInSteamFailed : null;
+  const status = !active || problem ? null
+    : state === 'waiting' ? text.hideInSteamWaiting
+      : count > 0 ? text.hideInSteamCount(count) : null;
+
+  return (
+    <Field
+      label={text.hideInSteam}
+      description={
+        <div ref={styleRef}>
+          {available ? text.hideInSteamDescription : text.adultUnavailable}
+          {/* role="status" fica sempre montado: leitores de tela anunciam só a frase nova. */}
+          <div role="status">
+            {problem && <div className="ss-set-note">{problem}</div>}
+            {status && <div className="ss-set-moved">{status}</div>}
+          </div>
+        </div>
+      }
+    >
+      <Toggle value={on} disabled={!available && !on} onChange={setHideInSteam} />
+    </Field>
+  );
+}
+
+// =====================================================================
 // Esconder ao abrir a Steam: cada sessão começa com os jogos adultos escondidos
 // =====================================================================
 function HideOnStartSection() {
@@ -533,6 +567,7 @@ export function SettingsPanel() {
       <RowArtSection />
       <AdultSection />
       <PrivateSection />
+      <HideInSteamSection />
       <HideOnStartSection />
       <DiagnosticsSection />
     </>

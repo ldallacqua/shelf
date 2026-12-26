@@ -96,9 +96,24 @@ The frontend selects English or Brazilian Portuguese from the Steam client langu
 
 Preferences live under `save-state-steam:` in the Steam browser profile. `frontend/preferences.ts` copies legacy values only when the corresponding current preference is absent.
 
-The optional adult filter uses Steam content descriptors and refreshes visibility in its Library UI. The filter leaves the stored memberships and Hidden collection intact. Its visibility scope is limited to Library surfaces that use the intercepted Steam check.
+The optional adult filter uses Steam content descriptors and refreshes visibility in its Library UI. The filter leaves the stored memberships and Hidden collection intact, unless [Hide on other devices](#hide-on-other-devices) is on. Its visibility scope is limited to Library surfaces that use the intercepted Steam check.
 
 **Also hide private games** (preference `hide-private`, off by default) adds the games the user marked as private in Steam (**Manage → Mark as Private**) to the same filter. It covers 18+ games that Steam does not flag with an adult content descriptor. Steam keeps that list in `appStore.m_setPrivateApps`, an observable set that `UpdatePrivateApps` replaces when the account's list changes on any PC, and answers `appStore.BIsAppPrivate(appid)`. The filter reads that answer in the same `BIsAppBlocked` hook. It also hooks `UpdatePrivateApps` and refreshes the lists after Steam replaces the set, because the header totals are cached outside MobX and would otherwise show the old total. Turning the option off or unmarking a game invalidates every collection, as showing the games does: a collection whose games are all blocked never reads the Hidden collection, so swapping Hidden alone would leave it empty. Private games are hidden in the Library only: the Store, the wishlist, and the bell menu cannot read the account's private list, and a private game is one the user already owns. The panic button, the show shortcut, and **Hide when Steam starts** act on both groups, because they change the one `hide-adult` switch.
+
+## Hide on other devices
+
+**Hide on other devices** (preference `hide-in-steam`, off by default) also puts the filtered games in the account's Hidden collection, so they leave the Library on devices without the extension. `frontend/steam-hidden.ts` calls `AddApps` and `RemoveApps` on that collection, as Steam's own **Hide** menu does. Steam saves the collection and syncs it.
+
+The extension only undoes what it did. It writes the IDs of the games it adds to `steam-hidden-apps` on this PC, per Steam account, before adding them. If that write fails, nothing is added. A game the user had already hidden never enters the list, so showing the games leaves it hidden. A listed game that has left Hidden, for example from another device, is not added again until the next hide. The list does not sync: games added on one PC can only be removed by showing them on that PC, or by hand in Steam. Uninstalling the extension leaves them in Hidden, so the option must be turned off first. If Steam does not remove the games, the list stays, the settings card and diagnostics say so, and the next change or Steam start tries again.
+
+Steam stores a collection as one cloud entry, joins the changes made within two seconds into one upload, and backs off when the server refuses. The extension adds these limits on top:
+
+- Each change is one call with all the games, and nothing is written when Hidden already matches.
+- Additions are at least 30 seconds apart. Changes in between leave one timer, which applies the final state. Removals are immediate, because a game still in Hidden would stay out of the lists on this PC. A removal only follows an addition, so the gap bounds both.
+- An addition waits for the session's first cloud sync, so a game already hidden on another device is not recorded as the extension's own. It also waits while Steam is recovering from a failed request. Both come from `cloudStorageInternalState`; the check every 30 seconds is local.
+- At startup the first addition waits 15 seconds, while the game list, private games, and cloud data load.
+
+The local filter never depends on any of this and hides at once. Games stay reachable in the Hidden collection on other devices, and the Store there does not change. Steam does not sync collections for non-Steam shortcuts, so those stay visible on other devices. The diagnostics report carries only the number of games.
 
 ## Notifications bell
 

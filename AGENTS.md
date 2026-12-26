@@ -17,6 +17,7 @@ These instructions apply to contributors using any editor, coding assistant, or 
 | Browser preferences and legacy migration | `frontend/preferences.ts` |
 | Picker, badges, and right-click menu | `frontend/components.tsx`, `frontend/context-menu.tsx`, `frontend/save-state-steam.css` |
 | Adult filtering, the panic button, the show shortcut and the settings panel | `frontend/adult-filter.ts`, `frontend/panic-button.tsx`, `frontend/adult-hotkey.ts`, `frontend/settings.tsx`, `shared/adult-content.ts` |
+| Hide on other devices (the account's Hidden collection) | `frontend/steam-hidden.ts` |
 | Store pages (the adult filter in the Store and the wishlist) | `webkit/index.ts` |
 | Integration diagnostics and the bug report | `frontend/diagnostics.ts`, `frontend/patch-check.ts` (whether the patches reached Steam) |
 | Game list CSV export | `frontend/export.ts`, `save_games_csv` in `backend/main.lua` |
