@@ -47,7 +47,10 @@ afterEach(() => {
 })
 
 const CODE = '/api/v1/me/steam/codes/'
-const REQUEST = { status: 200, json: { code: 'BCDF-GHJK', computer: 'DESKTOP-1' } }
+const REQUEST = {
+  status: 200,
+  json: { code: 'BCDF-GHJK', computer: 'DESKTOP-1', privateGames: false },
+}
 const refusal = (status: number, code: string) => ({
   status,
   json: { error: { code, message: '' } },
@@ -63,6 +66,24 @@ describe('connecting Steam', () => {
     // Nothing is said yes to by the page opening, nor by a key pressed as it does.
     expect(document.body).toHaveFocus()
     expect(asked).toEqual([{ method: 'GET', path: `${CODE}BCDFGHJK` }])
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('says what a PC that asks for private games too may do, and no more', async () => {
+    const json = { ...REQUEST.json, privateGames: true }
+    answers = { GET: { status: 200, json }, POST: { status: 200, json } }
+    renderWithIntl(<Connect />)
+    await screen.findByText('DESKTOP-1')
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Read your games’ scores',
+      'Change those scores',
+      'See which of your games are private',
+      'Make games private',
+      'Be told when you press Hide now',
+    ])
+    expect(screen.getByText(/it can’t make a game public/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    expect(await screen.findByText(/No games change until you confirm there/)).toBeInTheDocument()
   })
 
   it('allows it, and moves to what came of that', async () => {

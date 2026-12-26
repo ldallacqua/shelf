@@ -11,7 +11,7 @@ import type { Status } from '@/domain/library/values'
 import { editClient } from '@/features/game-detail/edit-client'
 import { libraryHref } from '@/features/library/shelf-address'
 import { useAdult } from '@/features/library/use-preference'
-import { useAccount, useOwnView } from '@/features/owner/account'
+import { useOwnGames, useOwnView } from '@/features/owner/account'
 import { announceChange } from '@/features/owner/library-change'
 import { EmptyLedge } from '@/features/shell/empty-ledge'
 import { Link } from '@/i18n/navigation'
@@ -311,7 +311,7 @@ export function DuelPage() {
   const t = useTranslations('Duel')
   const account = useTranslations('AccountPage')
   const locale = useLocale()
-  const who = useAccount('checking')
+  const who = useOwnGames()
   const ownView = useOwnView()
   return (
     <>

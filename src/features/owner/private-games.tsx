@@ -10,6 +10,8 @@ import { Ghost } from '@/ui/ghost'
 import { Ghosts } from '@/ui/ghosts'
 
 import { accountChanged, type SignedIn } from './account'
+import { setHideWaits } from './hide-memory'
+import { hideWaits } from './hide-waits'
 import { announceChange } from './library-change'
 import { Message, post } from './saving'
 
@@ -29,6 +31,9 @@ export function PrivateGames({ account }: { account: SignedIn }) {
 
   const choose = async (hidePrivate: boolean) => {
     if (saving === 'saving') return
+    // Chosen here, it takes the place of a "Hide now" that has not reached the account.
+    const waited = hideWaits()
+    setHideWaits(null)
     setChosen(hidePrivate)
     setSaving('saving')
     try {
@@ -41,25 +46,36 @@ export function PrivateGames({ account }: { account: SignedIn }) {
         forgetHandedOver()
         accountChanged(next)
         announceChange({ version })
-      }
+      } else setHideWaits(waited)
       setSaving(response.ok ? 'saved' : 'failed')
     } catch {
+      setHideWaits(waited)
       setSaving('failed')
     }
     setChosen(undefined)
   }
 
-  return <PrivateGamesView hidden={chosen ?? hidden} saving={saving} onChange={choose} />
+  return (
+    <PrivateGamesView
+      hidden={chosen ?? hidden}
+      saving={saving}
+      waits={account.hiding && account.hideFailed}
+      onChange={choose}
+    />
+  )
 }
 
 /** The setting in each of its states, which can be looked at without a server. */
 export function PrivateGamesView({
   hidden,
   saving,
+  waits = false,
   onChange,
 }: {
   hidden: boolean
   saving?: Saving
+  /** "Hide now" was pressed here and has not reached the account. */
+  waits?: boolean
   onChange: (hidden: boolean) => void
 }) {
   const t = useTranslations('AccountPage')
@@ -86,7 +102,13 @@ export function PrivateGamesView({
       </div>
       {/* Always there, so what it comes to say is announced; empty, it takes no room. */}
       <p role="status" className="text-sm text-muted empty:sr-only">
-        {saving === 'saving' ? t('saving') : saving === 'saved' ? t('saved') : null}
+        {saving === 'saving'
+          ? t('saving')
+          : waits
+            ? t('privateGames.waits')
+            : saving === 'saved'
+              ? t('saved')
+              : null}
       </p>
       <Message
         said={saving === 'failed' ? { tone: 'trouble', text: t('errors.failed') } : undefined}

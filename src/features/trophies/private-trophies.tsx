@@ -56,7 +56,9 @@ function MyTrophies({ handle, which }: { handle: string; which: Which }) {
 export function PrivateTrophies({ which = {} }: { which?: Which }) {
   const account = useAccount()
   const { handle } = useShelf()
-  if (account.status === 'checking') return <TrophiesSkeleton />
+  const hiding = account.status === 'signed-in' && account.hiding
+  // The server works the achievements out: not before it knows what is hidden.
+  if (account.status === 'checking' || hiding) return <TrophiesSkeleton />
   if (account.status !== 'signed-in' || account.handle !== handle) return <PrivateShelf />
   return <MyTrophies handle={handle} which={which} />
 }

@@ -8,7 +8,7 @@ import { fold } from '@/domain/query/evaluate'
 import { BringBack } from '@/features/add-game/bring-back'
 import { Cover } from '@/features/library/cover'
 import { libraryHref } from '@/features/library/shelf-address'
-import { useAccount, useOwnView } from '@/features/owner/account'
+import { useOwnGames, useOwnView } from '@/features/owner/account'
 import { Link } from '@/i18n/navigation'
 import { Button } from '@/ui/button'
 import { Input } from '@/ui/field'
@@ -35,7 +35,7 @@ export function Archived() {
   const t = useTranslations('Placing')
   const account = useTranslations('AccountPage')
   const locale = useLocale()
-  const who = useAccount('checking')
+  const who = useOwnGames()
   const ownView = useOwnView()
 
   if (who.status === 'visitor') {

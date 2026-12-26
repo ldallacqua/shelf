@@ -318,11 +318,6 @@
     display: none !important;
   }
 
-  html[data-adult='hidden'] [data-adult-media] {
-    visibility: hidden;
-  }
-
-  html:not([data-adult='hidden']) [data-adult-notice],
   html:not([data-adult='hidden']) [data-when-adult='hidden'],
   html[data-adult='hidden'] [data-when-adult='shown'] {
     display: none !important;

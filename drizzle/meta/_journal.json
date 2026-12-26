@@ -260,6 +260,13 @@
       "when": 1798306467859,
       "tag": "0036_steam-connections",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1798316549231,
+      "tag": "0037_steam-private-games",
+      "breakpoints": true
     }
   ]
 }

@@ -20,7 +20,7 @@ import type { Status } from '@/domain/library/values'
 import { Cover } from '@/features/library/cover'
 import { gameHref, libraryHref } from '@/features/library/shelf-address'
 import { StatusMark } from '@/features/library/status-mark'
-import { useAccount, useOwnView, waitingChanged } from '@/features/owner/account'
+import { useOwnGames, useOwnView, waitingChanged } from '@/features/owner/account'
 import { SavedRating } from '@/features/owner/fields'
 import { announceChange } from '@/features/owner/library-change'
 import { FindIt } from '@/features/platforms/find-it'
@@ -998,7 +998,7 @@ export function PlaceGames() {
   const t = useTranslations('Placing')
   const account = useTranslations('AccountPage')
   const locale = useLocale()
-  const who = useAccount('checking')
+  const who = useOwnGames()
   const ownView = useOwnView()
 
   if (who.status === 'visitor') {

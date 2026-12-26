@@ -27,7 +27,7 @@ beforeEach(async () => {
 })
 
 const connect = async (account = me, now = Date.now()) => {
-  const asked = await steam.ask('DESKTOP-1', now)
+  const asked = await steam.ask('DESKTOP-1', { now })
   await steam.answer(account, asked.code, true, now)
   const got = await steam.collect(asked.secret, now)
   if (got.state !== 'connected') throw new Error(got.state)
@@ -47,6 +47,7 @@ describe('connecting Steam (ADR 013)', () => {
     expect(await steam.look(asked.code.toLowerCase())).toEqual({
       code: asked.code,
       computer: 'DESKTOP-1',
+      privateGames: false,
     })
 
     await steam.answer(me, asked.code, true)
@@ -55,6 +56,18 @@ describe('connecting Steam (ADR 013)', () => {
     expect(await steam.collect(asked.secret)).toEqual({ state: 'expired' })
     const key = got.state === 'connected' ? got.key : ''
     expect(await steam.open(key)).toMatchObject({ accountId: me })
+  })
+
+  it('opens private games only to a computer that asked, and was allowed, to see them', async () => {
+    await steam.answer(me, asked.code, true)
+    const scores = await steam.collect(asked.secret)
+    const more = await steam.ask('DESKTOP-1', { privateGames: true })
+    expect(await steam.look(more.code)).toMatchObject({ privateGames: true })
+    await steam.answer(me, more.code, true)
+    const both = await steam.collect(more.secret)
+    const opened = (got: typeof both) => steam.open(got.state === 'connected' ? got.key : '')
+    expect(await opened(scores)).toMatchObject({ privateGames: false })
+    expect(await opened(both)).toMatchObject({ privateGames: true })
   })
 
   it('refused, gives no key', async () => {
@@ -80,7 +93,7 @@ describe('connecting Steam (ADR 013)', () => {
     await steam.answer(me, asked.code, true)
     expect(await steam.collect(asked.secret, late)).toEqual({ state: 'expired' })
     // The next to ask sweeps it away.
-    await steam.ask('DESKTOP-2', late)
+    await steam.ask('DESKTOP-2', { now: late })
     expect(await db.select().from(steamConnectRequests)).toHaveLength(1)
   })
 
@@ -125,7 +138,7 @@ describe('a connected computer', () => {
   it('is forgotten after ninety days, with old codes and the addresses that asked for them', async () => {
     const start = Date.now()
     await connect(me, start)
-    await steam.ask('LAPTOP', start)
+    await steam.ask('LAPTOP', { now: start })
     const row = (key: string) => ({ id: key, key, count: 1, lastRequest: start })
     await db
       .insert(rateLimits)

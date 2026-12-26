@@ -117,6 +117,7 @@ const createAuth = () => {
         shelfPublic: { type: 'boolean', required: false, defaultValue: true, input: true },
         // Changed in Settings only (spec 11.1), through `changeMyAccount`.
         hidePrivate: { type: 'boolean', required: false, defaultValue: false, input: false },
+        hiddenAt: { type: 'number', required: false, input: false },
       },
       // The account and everything in its library. Asked for with the password.
       deleteUser: {

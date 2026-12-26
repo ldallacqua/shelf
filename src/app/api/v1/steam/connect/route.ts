@@ -6,5 +6,5 @@ import { askToConnect } from '@/server/services/steam-connections'
 export async function POST(request: Request) {
   const parsed = apiSteamAsk.safeParse(await bodyOf(request))
   if (!parsed.success) return refused({ ok: false, reason: 'invalid' })
-  return pluginAnswer(apiSteamAsked, await askToConnect(parsed.data.computer, addressOf(request)))
+  return pluginAnswer(apiSteamAsked, await askToConnect(parsed.data, addressOf(request)))
 }

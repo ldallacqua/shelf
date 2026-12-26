@@ -144,6 +144,26 @@ const hidingPrivate = async (page: Page) => {
   await page.reload()
 }
 
+/** The account has private and adult games to hide; what it is told of a press never reaches it. */
+const somethingToHide = async (page: Page, saved = true) => {
+  await page.route('**/api/v1/me', async (route) => {
+    const press = route.request().method() === 'PATCH'
+    if (press && !saved) return route.abort()
+    const answer = await route.fetch({ method: 'GET', postData: undefined })
+    const holds = { private: true, adult: true }
+    const hidden = press ? { hidePrivate: true, hiddenAt: Date.now(), version: 999_999 } : {}
+    await route.fulfill({ status: 200, json: { ...(await answer.json()), holds, ...hidden } })
+  })
+  await page.reload()
+  await hideNowButton(page).waitFor()
+}
+const hideNowButton = (page: Page) =>
+  page.getByRole('button', { name: /^(Hide now|Esconder agora)$/ })
+const pressHideNow = async (page: Page) => {
+  await hideNowButton(page).click()
+  await hideNowButton(page).waitFor({ state: 'detached' })
+}
+
 /** The editor's switch, which a narrow window folds away under "Edit your game". */
 const privateSwitch = async (page: Page) => {
   const fold = page.getByText(/^(Edit your game|Editar meu jogo)$/).filter({ visible: true })
@@ -206,7 +226,11 @@ const answering = async (page: Page, address: string, status: number, json: unkn
 }
 
 const STEAM_CODE = '**/api/v1/me/steam/codes/**'
-const askedWith = (computer: string) => ({ code: 'BCDF-GHJK', computer })
+const askedWith = (computer: string, privateGames = true) => ({
+  code: 'BCDF-GHJK',
+  computer,
+  privateGames,
+})
 
 /** Connecting Steam (ADR 013), in each state; the codes are made up, and answered here. */
 const connectScenes: Scene[] = [
@@ -224,6 +248,14 @@ const connectScenes: Scene[] = [
     name: 'asking',
     act: async (page) => {
       await answering(page, STEAM_CODE, 200, askedWith('DESKTOP-7Q2LK9'))
+      await page.locator('main dl').waitFor()
+    },
+  },
+  {
+    // A plugin before 0.4 asks for the scores alone.
+    name: 'asking-scores',
+    act: async (page) => {
+      await answering(page, STEAM_CODE, 200, askedWith('DESKTOP-7Q2LK9', false))
       await page.locator('main dl').waitFor()
     },
   },
@@ -377,6 +409,15 @@ const privacyScenes: Scene[] = [
       )
       await pressPrivateGames(page)
       await page.locator('#private-games [role="alert"]').waitFor()
+    },
+  },
+  {
+    name: 'private-waits',
+    expectedErrors: 'The press is cut short on purpose, which the browser logs.',
+    act: async (page) => {
+      await somethingToHide(page, false)
+      await pressHideNow(page)
+      await page.locator('#private-games [role="status"]:not(:empty)').waitFor()
     },
   },
 ]
@@ -607,6 +648,31 @@ const screens: Screen[] = [
     scenes: [
       { name: 'open' },
       { name: 'filtered', path: `${SHELF}?q=${encodeURIComponent(A_FILTER)}` },
+      {
+        name: 'hide-now',
+        act: async (page) => {
+          await somethingToHide(page)
+          await hideNowButton(page).hover()
+        },
+      },
+      {
+        name: 'hide-now-pressed',
+        act: async (page) => {
+          await somethingToHide(page)
+          await pressHideNow(page)
+        },
+      },
+      {
+        // The theme is in it on a phone; wider, there is no such menu.
+        name: 'menu',
+        act: async (page) => {
+          await somethingToHide(page)
+          const menu = page.getByRole('button', { name: 'Menu' }).filter({ visible: true })
+          if ((await menu.count()) === 0) return
+          await menu.click()
+          await page.getByRole('menu').waitFor()
+        },
+      },
     ],
   },
   {

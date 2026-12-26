@@ -29,7 +29,7 @@ type DrawnPageProps = {
 export function drawPage({ shelf, game, tags, platforms, placeholder }: DrawnPageProps) {
   return (
     <ShelfProvider shelf={shelf}>
-      <UnlessHidden handle={shelf.handle} slug={game.slug} title={game.title}>
+      <UnlessHidden handle={shelf.handle} slug={game.slug} title={game.title} adult={game.adult}>
         <GameDetail
           handle={shelf.handle}
           game={game}

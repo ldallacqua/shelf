@@ -38,7 +38,12 @@ export const javascriptBudgets: { path: string; name: string; kilobytes: number 
   // screenshot gallery. Its full-screen viewer and video player stay lazy; posters use plain
   // first-party image URLs rather than shipping Next's interactive Image component. The game's
   // own page fell to 231.7 KB (within its unchanged 234 KB budget).
-  { path: '/en', name: 'Home', kilobytes: 222 },
+  // Hide now (26 Dec 2026): measured 222.3 KB, from 221.8 (main the same day), on the owner's Windows
+  // computer; CI's runner has read up to 0.2 more. The owner asked for it on every page. The button is
+  // fetched only for someone signed in; what every page carries is the way to it, reading an account
+  // as hiding while the server has not heard (`account.ts`), and the theme in the phone's menu, which
+  // makes the button's room.
+  { path: '/en', name: 'Home', kilobytes: 222.8 },
   // Step 3: measured 228.9 KB. The shell (191 KB), plus 38 KB for the library
   // itself: the shelf, the wall and the list, the sheet a game opens in, the
   // address state, and the decoder for the blurred cover previews.
@@ -154,7 +159,8 @@ export const javascriptBudgets: { path: string; name: string; kilobytes: number 
   // CI is the gate (22 Nov 2026): measured 215.1 KB on GitHub's Linux runner (Node 24), where the
   // owner's Windows computer (Node 26) had read 214.9 for the same main. No code changed; the
   // number now follows CI's measure, which is the one that counts.
-  { path: '/en/u/sample/trophies', name: 'Trophies', kilobytes: 215.5 },
+  // Hide now (26 Dec 2026): measured 215.7 KB, from 215.3, for what the home page's note says.
+  { path: '/en/u/sample/trophies', name: 'Trophies', kilobytes: 216.1 },
   // Step 6: measured 201.6 KB. The shell, plus the game's page: the cover, the
   // screenshots and their viewer, and the way back to the library.
   // Accounts: measured 215.3 KB, from 206.3. The header's 3 KB, the shelf

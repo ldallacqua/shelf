@@ -99,7 +99,12 @@ async function GameFrame({
         // Our own data, with `<` escaped so no text in it can close the script.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '<') }}
       />
-      <UnlessHidden handle={library.handle} slug={page.game.slug} title={page.game.title}>
+      <UnlessHidden
+        handle={library.handle}
+        slug={page.game.slug}
+        title={page.game.title}
+        adult={page.game.adult}
+      >
         <GameDetail
           handle={library.handle}
           game={page.game}

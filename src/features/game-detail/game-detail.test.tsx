@@ -180,23 +180,23 @@ describe('GameDetail', () => {
     expect(lines[1]).toHaveTextContent(/2016.*PC/)
   })
 
-  it('keeps an adult game’s cover, art and screenshots for CSS to hide, and says so (spec 3.13)', () => {
+  it('marks an adult or a private game’s page, for CSS and "Hide now", and says nothing of it', () => {
     renderWithIntl(
       <GameDetail
         handle="sample"
-        game={game({ adult: true })}
+        game={game({ adult: true, private: true })}
         tags={tags}
         platforms={platforms}
         facts={facts()}
       />,
     )
-    expect(document.querySelectorAll('[data-adult-media]').length).toBeGreaterThanOrEqual(2)
-    const notice = document.querySelector<HTMLElement>('[data-adult-notice]')!
-    expect(notice).toHaveTextContent('This device hides adult games')
-    expect(within(notice).getByRole('button', { name: 'Show adult games' })).toBeInTheDocument()
+    const page = document.querySelector('article')!
+    expect(page).toHaveAttribute('data-adult')
+    expect(page).toHaveAttribute('data-private')
+    expect(page).not.toHaveTextContent(/hides|hidden/i)
   })
 
-  it('has no notice, and hides nothing, for any other game', () => {
+  it('marks no other game’s page', () => {
     renderWithIntl(
       <GameDetail
         handle="sample"
@@ -206,8 +206,9 @@ describe('GameDetail', () => {
         facts={facts()}
       />,
     )
-    expect(document.querySelector('[data-adult-notice]')).toBeNull()
-    expect(document.querySelector('[data-adult-media]')).toBeNull()
+    const page = document.querySelector('article')!
+    expect(page).not.toHaveAttribute('data-adult')
+    expect(page).not.toHaveAttribute('data-private')
   })
 
   it('shows the game, what is recorded about it, and what IGDB says', () => {

@@ -85,7 +85,7 @@ describe('Header', () => {
     )
   })
 
-  it('keeps the name from 22rem for everyone, as the language leaves the row on a phone', () => {
+  it('keeps the name from 23rem for everyone, as the theme and the language leave the row on a phone', () => {
     who.account = ANA
     onShelf('/u/[handle]', '/en/u/ana', 'ana')
     renderWithIntl(<Header />)
@@ -93,10 +93,11 @@ describe('Header', () => {
 
     // One rule, not one for a browser that has signed in: the first paint is right either way.
     const name = within(header).getByText('Save State')
-    expect(name).toHaveClass('max-[22rem]:hidden')
+    expect(name).toHaveClass('max-[23rem]:hidden')
     expect(name.className).not.toMatch(/hinted:/)
     // The row's link stays in the page on a phone, for crawlers, hidden; the menu has its own.
     expect(within(header).getByRole('link', { name: /Português/ })).toHaveClass('max-md:hidden')
+    expect(within(header).getByRole('button', { name: 'Theme' })).toHaveClass('max-md:hidden')
   })
 
   it('away from any shelf, gives a visitor no shelf links, only the ways in', () => {
@@ -269,6 +270,16 @@ describe('MobileNav', () => {
         name: 'Organize, 3 games waiting',
       }),
     ).toHaveAttribute('href', '/en/account/unsorted')
+  })
+
+  it('has the theme, as the row has no room for it, and says which one is on', async () => {
+    renderWithIntl(<MobileNav />)
+    await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    const themes = within(screen.getByRole('group', { name: 'Theme' })).getAllByRole(
+      'menuitemradio',
+    )
+    expect(themes).toHaveLength(3)
+    expect(themes.filter((theme) => theme.getAttribute('aria-checked') === 'true')).toHaveLength(1)
   })
 
   it('signed in, ends with the other language, in that language', async () => {

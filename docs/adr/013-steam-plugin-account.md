@@ -21,9 +21,10 @@ typed there would pass through code anyone can change. The account it reaches ho
    that never left the computer, is handed a key once. This is how a television signs in
    ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)). A code is eight consonants, lasts ten minutes and takes
    one answer; one account may look at thirty an hour, and one internet address may ask for thirty.
-2. **A key for each computer, for scores alone.** 256 random bits, kept here only as their hash
-   (`steam_connections`). It opens `/api/v1/steam/…` and nothing else: never the account, the library, a note, or
-   which games are private. Disconnecting deletes the row, so the next request is refused. Ninety days unused
+2. **A key for each computer, for what its account said yes to.** 256 random bits, kept here only as their hash
+   (`steam_connections`). It opens `/api/v1/steam/…` and nothing else: never the account, the library or a note.
+   Scores always; private games only when the computer asked for them and `/connect` said so
+   (`private_games`), so one connected before 0.4 goes on with scores alone. Disconnecting deletes the row, so the next request is refused. Ninety days unused
    does the same, and the daily sync's job deletes those rows, and codes that are over.
 3. **Not Better Auth's OAuth,** though the MCP endpoint uses it. Its access tokens are signed and checked without
    the database, so a computer disconnected in Settings would go on working until its token ran out. Its refresh
@@ -40,12 +41,25 @@ typed there would pass through code anyone can change. The account it reaches ho
    null takes one away. The plugin reads the library's version first, so nothing is sent when nothing changed.
 7. **Nothing changes before it is seen.** The first sync is worked out and shown in Steam as counts, and waits
    for a yes.
-8. **Private games are synced like any other, and nothing says so.** The answer has scores by app id alone.
+8. **Private games' scores are synced like any other's, and nothing says so.** That answer has scores by app id
+   alone; which apps are private is a request of its own, refused to a key without it.
+9. **Hidden in Steam becomes private here, and never the other way.** A computer can make a game private; only the
+   site makes one public. Otherwise a computer long off, with an old list, could show a game to everyone. Each app
+   is heard once (`steam_private_apps`): made public again here, it stays public, though the plugin still hides it.
+   An app of no game here waits in that table, and the game comes in private when it is added.
+10. **"Hide now" is a moment, not a state.** The owner: "o botão de panico esconde em todos os lugares." The account
+    keeps when it was last pressed (`users.hidden_at`), by the site or by a computer. Whoever has not seen that
+    moment yet hides, private and adult games alike, and remembers it. So a press reaches a computer turned on a
+    day later, and showing them again is each place's own choice: nothing shows again by itself.
 
 ## Consequences
 
 - The plugin keeps its key in a file on the computer, which other programs of the same person can read. What it
   opens is worth little, and Settings > Platforms takes it back.
-- A new thing to sync is a new route under the same key. If it opens more than scores, the words on `/connect`
-  change with it, and computers already connected are asked again.
+- A new thing to sync is a new route under the same key. If it opens more than the key was allowed, the words on
+  `/connect` change with it, and computers already connected are asked again, as they were for private games.
+- The key can now tell which games are private, and that is worth more than scores. It is still one file on the
+  person's own computer, where the plugin hides those games and Steam itself lists them.
+- `steam_private_apps` keeps the Steam numbers of hidden games that are on no shelf, until the account is deleted.
+  `/privacy` says so.
 - The tables are additions, safe for the code already deployed.

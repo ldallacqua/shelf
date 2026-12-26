@@ -31,6 +31,7 @@ import {
   readOwnerPlay,
   readStanding,
   readStoreHours,
+  readHolds,
   readUnsorted,
 } from '@/server/library/read'
 import {
@@ -646,6 +647,31 @@ describe('a game only its own account sees (spec 11.1)', () => {
     await setArchived(db, me, entry, true)
     expect(await readArchived(db, me)).toHaveLength(1)
     expect(await readArchived(db, me, hidden)).toEqual([])
+  })
+})
+
+describe('whether there is anything to hide (spec 11.1)', () => {
+  it('is a private game, or an adult one, archived or not, of this library alone', async () => {
+    const entry = await createEntry(db, me, { primaryGameId: hades, status: 'backlog' })
+    expect(await readHolds(db, me)).toEqual({ private: false, adult: false })
+
+    await updateEntry(db, me, entry, { private: true })
+    await setArchived(db, me, entry, true)
+    expect(await readHolds(db, me)).toEqual({ private: true, adult: false })
+
+    for (const each of [
+      game(9001, 'Lula', { themes: [42] }),
+      game(9002, 'Hatred', {
+        age_ratings: [{ organization: 1, rating_category: { rating: 'AO' } }],
+      }),
+    ]) {
+      const primaryGameId = await saveGame(db, each, { lineage: [] })
+      const adult = await createEntry(db, other, { primaryGameId, status: 'backlog' })
+      expect(await readHolds(db, other)).toEqual({ private: false, adult: true })
+      await removeEntry(db, other, adult)
+      expect(await readHolds(db, other)).toEqual({ private: false, adult: false })
+    }
+    expect(await readHolds(db, me)).toEqual({ private: true, adult: false })
   })
 })
 

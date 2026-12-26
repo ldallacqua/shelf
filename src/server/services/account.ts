@@ -24,6 +24,8 @@ export const accountPatch = z.object({
   handle: z.string().trim().toLowerCase().optional(),
   shelfPublic: z.boolean().optional(),
   hidePrivate: z.boolean().optional(),
+  /** Hide everything private or adult, here and on everything connected to the account, now. */
+  hideEverywhere: z.literal(true).optional(),
 })
 
 export type AccountPatch = z.infer<typeof accountPatch>
@@ -63,7 +65,8 @@ const handleTaken = async (handle: string, by: string): Promise<boolean> => {
 export const changeMyAccount = async (input: unknown): Promise<AccountChange> => {
   const parsed = accountPatch.safeParse(input)
   if (!parsed.success) return { ok: false, reason: 'invalid' }
-  const patch = parsed.data
+  const { hideEverywhere, ...asked } = parsed.data
+  const patch = hideEverywhere ? { ...asked, hidePrivate: true, hiddenAt: Date.now() } : asked
   if (patch.handle !== undefined) {
     const problem = handleProblem(patch.handle)
     if (problem) return { ok: false, reason: 'handle', problem }
@@ -83,6 +86,7 @@ export const changeMyAccount = async (input: unknown): Promise<AccountChange> =>
           ...(patch.handle === undefined ? {} : { username: patch.handle }),
           ...(patch.shelfPublic === undefined ? {} : { shelfPublic: patch.shelfPublic }),
           ...(patch.hidePrivate === undefined ? {} : { hidePrivate: patch.hidePrivate }),
+          ...('hiddenAt' in patch ? { hiddenAt: patch.hiddenAt } : {}),
           updatedAt: new Date(),
         })
         .where(eq(users.id, account.id))
@@ -101,6 +105,7 @@ export const changeMyAccount = async (input: unknown): Promise<AccountChange> =>
       ...(patch.handle === undefined ? {} : { handle: patch.handle }),
       ...(patch.shelfPublic === undefined ? {} : { shelfPublic: patch.shelfPublic }),
       ...(patch.hidePrivate === undefined ? {} : { hidePrivate: patch.hidePrivate }),
+      ...('hiddenAt' in patch ? { hiddenAt: patch.hiddenAt } : {}),
     }
     expire(account, account.handle, changed.handle)
     return { account: changed, version: await readVersion(db, account.id) }

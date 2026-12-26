@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 
-import { useAccount } from '@/features/owner/account'
+import { useOwnGames } from '@/features/owner/account'
 import { useLibraryChange } from '@/features/owner/library-change'
 import { Link } from '@/i18n/navigation'
 import { Ghost } from '@/ui/ghost'
@@ -63,7 +63,7 @@ export function OrganizeTabs({
 }) {
   const t = useTranslations('Placing.tabs')
   const format = useFormatter()
-  const who = useAccount('checking')
+  const who = useOwnGames()
   const signedIn = who.status === 'signed-in'
   const hours = useListCount('/api/v1/me/hours', signedIn && current !== 'hours')
   const archived = useListCount('/api/v1/me/archived', signedIn && current !== 'archived')

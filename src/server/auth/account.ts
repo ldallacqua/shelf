@@ -30,6 +30,8 @@ export type Account = {
   shelfPublic: boolean
   /** Whether its private games are left out of what it sees itself (spec 11.1). */
   hidePrivate: boolean
+  /** When it last asked to hide everywhere at once, in milliseconds; absent if never. */
+  hiddenAt?: number
 }
 
 /** What a session answered with: the account, and any cookie it renewed. */
@@ -42,6 +44,7 @@ type UserRow = {
   username?: string | null
   shelfPublic?: boolean | null
   hidePrivate?: boolean | null
+  hiddenAt?: number | null
 }
 
 const toAccount = (user: UserRow): Account | undefined =>
@@ -52,6 +55,7 @@ const toAccount = (user: UserRow): Account | undefined =>
         name: user.name,
         shelfPublic: user.shelfPublic !== false,
         hidePrivate: user.hidePrivate === true,
+        ...(user.hiddenAt ? { hiddenAt: user.hiddenAt } : {}),
         ...(user.image ? { image: user.image } : {}),
       }
     : undefined
@@ -83,6 +87,7 @@ export const accountOfUser = async (userId: string): Promise<Account | undefined
       username: users.username,
       shelfPublic: users.shelfPublic,
       hidePrivate: users.hidePrivate,
+      hiddenAt: users.hiddenAt,
     })
     .from(users)
     .where(eq(users.id, userId))
