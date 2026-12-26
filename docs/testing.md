@@ -308,6 +308,11 @@ already) and `pnpm perf:3d` (it needs a graphics card). `main`'s own runs keep t
 warm: a pull request's run reads caches made on `main`, never another pull request's. The
 repository is public, so Actions minutes are free.
 
+`.github/workflows/desktop-upgrade.yml` runs beside it, and is not part of the gate: when the desktop
+app's installer changes, it installs the app as people have it, under its former name too, on GitHub's
+own Windows computers, brings this branch's installer to it, and checks that one app is left with
+everything the person had ([the desktop guide, step 6](desktop.md#step-6-updates-and-the-installer-in-one-step)).
+
 By hand (Actions → CI → Run workflow, or `gh workflow run ci.yml --ref <branch>`): the jobs
 above plus the browser tests in three engines at three widths (`-f browsers=true`), or only
 new reference screenshots, offered as a download (`-f screenshots=true`). It never commits:

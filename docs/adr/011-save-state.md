@@ -4,7 +4,8 @@
 - **Date:** 23 Nov 2026
 - **Decides:** the name people read, what the word "shelf" still means, which internal names keep "Shelf"
   for now, and what waits for a change of its own. Renames the product of every earlier record.
-- **Moves separately:** the domain (the owner's `savestate.gg`), and the desktop app's `productName`
+- **Moved separately:** the domain (the owner's `savestate.gg`, 23 Nov 2026), and the desktop app's
+  `productName` (25 Dec 2026, below)
 
 ## Context
 
@@ -61,7 +62,7 @@ lose a choice, or break a link between two programs, for no word anyone reads.
 | `com.ldallacqua.shelf`: the app's identifier and the Credential Manager service (`vault.rs`) | Orphan every sign-in kept for OneDrive, Google Drive and Real-Debrid, and move the app's folders |
 | `package.json`'s name, `.data/shelf.db`, every `SHELF_*` variable | Break every machine's environment and the deployed settings |
 | The GitHub repository `ldallacqua/shelf` and the updater's address | Break updates: an installed app looks for `latest.json` there |
-| Cargo's package and binary names, the installer's identifiers, temporary-folder prefixes | Break the installer's upgrade path, and strand folders from an earlier run |
+| Cargo's package name, `shelf-desktop`, and temporary-folder prefixes | Change nothing a person sees, and strand folders from an earlier run |
 | The MCP server's machine name `shelf` (its title is Save State) | Break the clients that were set up against it |
 | The user agents sent to other services (`Shelf/{version}`, `ShelfForWindows/{version}`, Nintendo's `Shelf`) | Change how three services know the program |
 | Test accounts such as `owner@shelf.test` | Change nothing a person sees |
@@ -76,13 +77,32 @@ adds files to it." Renaming the folders, with a move of what is in them, is a la
 The registrations at Microsoft and Google carry the old name too, and the desktop guide says so where it
 describes them.
 
-## The desktop app's `productName` waits
+## The desktop app's `productName` waited
 
 `desktop/tauri.conf.json`'s `productName`, the installer (`desktop/installer/`), the Run value that starts the
 app with Windows and the executable's name are all still Shelf. Changing `productName` can change the install
 folder and the uninstall entry, which would leave an old copy beside a new one. It gets a desktop pull request
 of its own, with the installer's upgrade path checked. What the app shows while it runs (the windows' titles,
 the splash, the tray, the notifications, the page after a cloud sign-in) already says Save State.
+
+**Done, 25 Dec 2026.** `productName` and `mainBinaryName` are `Save State`: the folder
+(`%LOCALAPPDATA%\Save State`), `Save State.exe`, the entry among the installed apps, the shortcuts and the Run
+value. The first release after 0.19.0 brings it. What was decided:
+
+- **The installer takes the former install's place** (`ShelfFindFormer` and `ShelfRetireFormer` in
+  `desktop/installer/installer.nsi`). Once the new app is whole, it moves the shortcuts that opened the
+  former program, pins on the taskbar included, and the value that starts it with Windows, on or off as the
+  person had it; then it deletes the former program, uninstaller, entry and folder. A file of the person's in
+  that folder stays, with the folder. A shortcut they had deleted is not made again by an update.
+- **A folder the person chose is kept.** Only one named `Shelf` gives way to `Save State` beside it.
+- **The identifier stays `com.ldallacqua.shelf`,** so the sign-in, the files chosen, the hours and what the
+  Credential Manager keeps are where they were. Nothing copies them.
+- **The published file is `Save-State_<version>_x64-setup.exe`** (`installerFile` in
+  `src/domain/desktop/release.ts`): GitHub writes a dot for a space in a release's file names. The updater
+  checks the signature and the version, not the name.
+- **The proof runs on GitHub's computers,** never on the owner's: `.github/workflows/desktop-upgrade.yml`
+  installs the released 0.18.0 and 0.19.0, brings the new installer to them as the updater and as a person
+  would, and has a 0.19.0 update itself from start to finish.
 
 ## The domain moves separately
 

@@ -1,7 +1,9 @@
-; Shelf for Windows' installer (ADR 005, section 10): Tauri's own NSIS template, as the Tauri
-; CLI 2.12.4 ships it (crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi), with
-; Shelf's changes marked "Shelf:". It asks nothing: it always runs as Tauri's passive mode does
-; (no pages, only the installing one), draws that page as the app's splash, and opens Shelf.
+; Save State for Windows' installer (ADR 005, section 10): Tauri's own NSIS template, as the
+; Tauri CLI 2.12.4 ships it (crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi), with
+; this app's changes marked "Shelf:", its name in the code. It asks nothing: it always runs as
+; Tauri's passive mode does (no pages, only the installing one), draws that page as the app's
+; splash, and opens Save State. Where the app is still installed as Shelf, its name until 0.19.0,
+; it takes that install's place (ShelfFindFormer and ShelfRetireFormer, below; ADR 011).
 ; When the Tauri CLI is upgraded, start again from its template and make the same changes.
 Unicode true
 ManifestDPIAware true
@@ -81,6 +83,17 @@ Var UpdateMode
 Var NoShortcutMode
 Var WixMode
 Var OldMainBinaryName
+
+; Shelf: the name the app was installed under until 0.19.0, and where Windows keeps what starts
+; with it.
+!define SHELF_FORMER "Shelf"
+!define SHELF_FORMER_UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SHELF_FORMER}"
+!define SHELF_FORMER_MANUPRODUCTKEY "${MANUKEY}\${SHELF_FORMER}"
+!define SHELF_RUN "Software\Microsoft\Windows\CurrentVersion\Run"
+!define SHELF_RUN_APPROVED "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+; The folder of an install under that name, or nothing when there is none, and its program.
+Var ShelfFormerDir
+Var ShelfFormerBinary
 
 Name "${PRODUCTNAME}"
 BrandingText "${COPYRIGHT}"
@@ -516,8 +529,8 @@ LangString choowHowToInstall 0 ""
 !insertmacro MUI_RESERVEFILE_LANGDLL
 
 ; Shelf: the splash's one line, in capitals as the app's splash writes it.
-LangString shelfInstalling ${LANG_ENGLISH} "INSTALLING SHELF"
-LangString shelfInstalling ${LANG_PORTUGUESEBR} "INSTALANDO O SHELF"
+LangString shelfInstalling ${LANG_ENGLISH} "INSTALLING SAVE STATE"
+LangString shelfInstalling ${LANG_PORTUGUESEBR} "INSTALANDO O SAVE STATE"
 {{#each language_files}}
   !include "{{this}}"
 {{/each}}
@@ -547,6 +560,9 @@ Function .onInit
 
   !insertmacro SetContext
 
+  ; Shelf: is the app here under its former name?
+  Call ShelfFindFormer
+
   ${If} $INSTDIR == "${PLACEHOLDER_INSTALL_DIR}"
     ; Set default install location
     !if "${INSTALLMODE}" == "perMachine"
@@ -566,6 +582,19 @@ Function .onInit
     !endif
 
     Call RestorePreviousInstallLocation
+
+    ; Shelf: the first install under the new name goes beside the former one's folder, as
+    ; `Save State`; a folder the person named themselves is kept.
+    ${If} $4 == ""
+    ${AndIf} $ShelfFormerDir != ""
+      ${GetFileName} "$ShelfFormerDir" $0
+      ${If} $0 == "${SHELF_FORMER}"
+        ${GetParent} "$ShelfFormerDir" $0
+        StrCpy $INSTDIR "$0\${PRODUCTNAME}"
+      ${Else}
+        StrCpy $INSTDIR $ShelfFormerDir
+      ${EndIf}
+    ${EndIf}
   ${EndIf}
 
 
@@ -699,6 +728,15 @@ Section WebView2
 SectionEnd
 
 Section Install
+  ; Shelf: this account may not be able to write beside the former folder: then it goes in it.
+  ${If} $ShelfFormerDir != ""
+    ClearErrors
+    CreateDirectory "$INSTDIR"
+    ${If} ${Errors}
+      StrCpy $INSTDIR $ShelfFormerDir
+    ${EndIf}
+  ${EndIf}
+
   SetOutPath $INSTDIR
 
   !ifmacrodef NSIS_HOOK_PREINSTALL
@@ -706,6 +744,12 @@ Section Install
   !endif
 
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+
+  ; Shelf: nor may the former one be running, as its program is deleted below.
+  ${If} $ShelfFormerDir != ""
+  ${AndIf} ${FileExists} "$ShelfFormerDir\$ShelfFormerBinary"
+    !insertmacro CheckIfAppIsRunning "$ShelfFormerDir\$ShelfFormerBinary" "${SHELF_FORMER}"
+  ${EndIf}
 
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
@@ -792,6 +836,9 @@ Section Install
   ${OrIf} ${Silent}
     Call CreateOrUpdateDesktopShortcut
   ${EndIf}
+
+  ; Shelf: all of the new one is in place, so the former one goes.
+  Call ShelfRetireFormer
 
   !ifmacrodef NSIS_HOOK_POSTINSTALL
     !insertmacro NSIS_HOOK_POSTINSTALL
@@ -1036,6 +1083,141 @@ Function CreateOrUpdateDesktopShortcut
 
   CreateShortcut "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
   !insertmacro SetLnkAppUserModelId "$DESKTOP\${PRODUCTNAME}.lnk"
+FunctionEnd
+
+; Shelf: the app was installed as "Shelf" until 0.19.0 (ADR 011). Its name is also its folder's,
+; its uninstall entry's, its shortcuts' and that of the value that starts it with Windows, so this
+; installer finds an install under the former name and takes its place: one app after, not two.
+; What the person has (their sign-in, the files chosen, the hours) is kept by the app's
+; identifier, which has not changed, and nothing here touches it.
+
+; Whether the app is here under its former name: its folder in $ShelfFormerDir, or nothing.
+Function ShelfFindFormer
+  StrCpy $ShelfFormerDir ""
+  ; Another maker's Shelf is not this one.
+  ReadRegStr $0 SHCTX "${SHELF_FORMER_UNINSTKEY}" "Publisher"
+  ${If} $0 != "${MANUFACTURER}"
+    Return
+  ${EndIf}
+  ReadRegStr $ShelfFormerBinary SHCTX "${SHELF_FORMER_UNINSTKEY}" "MainBinaryName"
+  ${If} $ShelfFormerBinary == ""
+    StrCpy $ShelfFormerBinary "shelf-desktop.exe"
+  ${EndIf}
+  ReadRegStr $ShelfFormerDir SHCTX "${SHELF_FORMER_MANUPRODUCTKEY}" ""
+  ${If} $ShelfFormerDir == ""
+    ; Written between quotes.
+    ReadRegStr $0 SHCTX "${SHELF_FORMER_UNINSTKEY}" "InstallLocation"
+    StrCpy $1 $0 1
+    ${If} $1 == "$\""
+      StrCpy $0 $0 -1 1
+    ${EndIf}
+    StrCpy $ShelfFormerDir $0
+  ${EndIf}
+FunctionEnd
+
+; A shortcut's target and the folder it starts in; the rest of it stays as the person has it.
+!macro ShelfRetarget SHORTCUT TARGET FOLDER
+  !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+  ${If} $0 P<> 0
+    ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+    ${If} $1 P<> 0
+      ${IPersistFile::Load} $1 '("${SHORTCUT}", ${STGM_READWRITE})'
+      ${IShellLink::SetPath} $0 '(w "${TARGET}")'
+      ${IShellLink::SetWorkingDirectory} $0 '(w "${FOLDER}")'
+      ${IPersistFile::Save} $1 '("${SHORTCUT}",1)'
+      ${IUnknown::Release} $1 ""
+    ${EndIf}
+    ${IUnknown::Release} $0 ""
+  ${EndIf}
+!macroend
+
+; Every shortcut in the folder $R8 that opens the former program opens the new one. With $R6 = 1,
+; one still under the former name takes the new one, or goes when there is one already.
+Function ShelfMoveShortcuts
+  FindFirst $R9 $R7 "$R8\*.lnk"
+  ${DoWhile} $R7 != ""
+    !insertmacro IsShortcutTarget "$R8\$R7" "$ShelfFormerDir\$ShelfFormerBinary"
+    Pop $0
+    ${If} $0 = 1
+      ${If} $R6 = 1
+      ${AndIf} $R7 == "${SHELF_FORMER}.lnk"
+      ${AndIf} ${FileExists} "$R8\${PRODUCTNAME}.lnk"
+        Delete "$R8\$R7"
+      ${Else}
+        !insertmacro ShelfRetarget "$R8\$R7" "$INSTDIR\${MAINBINARYNAME}.exe" "$INSTDIR"
+        ${If} $R6 = 1
+        ${AndIf} $R7 == "${SHELF_FORMER}.lnk"
+          Rename "$R8\$R7" "$R8\${PRODUCTNAME}.lnk"
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+    FindNext $R9 $R7
+  ${Loop}
+  FindClose $R9
+FunctionEnd
+
+; Takes away the install under the former name, once the new one is whole.
+Function ShelfRetireFormer
+  ${If} $ShelfFormerDir == ""
+    Return
+  ${EndIf}
+
+  ; Its shortcuts. An update makes none (CreateOrUpdateStartMenuShortcut), so these are moved, not
+  ; made: one the person deleted stays deleted. A pin on the taskbar keeps its file's name, which
+  ; Windows knows it by.
+  StrCpy $R6 1
+  StrCpy $R8 "$SMPROGRAMS"
+  Call ShelfMoveShortcuts
+  StrCpy $R8 "$DESKTOP"
+  Call ShelfMoveShortcuts
+  StrCpy $R6 0
+  StrCpy $R8 "$APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+  Call ShelfMoveShortcuts
+
+  ; Starting with Windows: on stays on and off stays off, whether it was turned off in the app
+  ; (which takes the value away) or in Windows' own list of startup apps (kept apart, beside it).
+  ReadRegStr $0 HKCU "${SHELF_RUN}" "${SHELF_FORMER}"
+  ${StrLoc} $1 $0 "$ShelfFormerDir\$ShelfFormerBinary" ">"
+  ${If} $1 != ""
+    WriteRegStr HKCU "${SHELF_RUN}" "${PRODUCTNAME}" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" --background"
+    DeleteRegValue HKCU "${SHELF_RUN}" "${SHELF_FORMER}"
+    System::Alloc 64
+    Pop $2
+    System::Call 'advapi32::RegGetValueW(p 0x80000001, w "${SHELF_RUN_APPROVED}", w "${SHELF_FORMER}", i 0x8, p 0, p r2, *i 64 r3) i .r0'
+    ${If} $0 = 0
+      System::Call 'advapi32::RegSetKeyValueW(p 0x80000001, w "${SHELF_RUN_APPROVED}", w "${PRODUCTNAME}", i 3, p r2, i r3) i .r0'
+      DeleteRegValue HKCU "${SHELF_RUN_APPROVED}" "${SHELF_FORMER}"
+    ${EndIf}
+    System::Free $2
+  ${EndIf}
+
+  ; Its files, and its folder if nothing else is in it. What the app had open (its web view above
+  ; all) can hold them for a moment after it ends, so this tries for up to five seconds.
+  ${If} $ShelfFormerDir == $INSTDIR
+    ${If} $ShelfFormerBinary != "${MAINBINARYNAME}.exe"
+      Delete "$INSTDIR\$ShelfFormerBinary"
+    ${EndIf}
+  ${Else}
+    ${For} $R9 1 20
+      Delete "$ShelfFormerDir\$ShelfFormerBinary"
+      Delete "$ShelfFormerDir\uninstall.exe"
+      RMDir "$ShelfFormerDir"
+      ${IfNot} ${FileExists} "$ShelfFormerDir\$ShelfFormerBinary"
+        ${DirState} "$ShelfFormerDir" $0
+        ${If} $0 <> 0 ; Gone (-1), or something of the person's is in it (1).
+          ${ExitFor}
+        ${EndIf}
+      ${EndIf}
+      Sleep 250
+    ${Next}
+  ${EndIf}
+
+  ; Its entry among the installed apps, and where it was.
+  DeleteRegKey SHCTX "${SHELF_FORMER_UNINSTKEY}"
+  DeleteRegKey SHCTX "${SHELF_FORMER_MANUPRODUCTKEY}"
+
+  ; Explorer draws the shortcuts again.
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 FunctionEnd
 
 ; Shelf: the installing window drawn as the app's splash (desktop/splash/): no frame, the splash's

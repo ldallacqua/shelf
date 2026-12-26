@@ -236,6 +236,9 @@ before) it shows one small window like the splash, with Shelf's mark and a bar; 
 if it is open, adds the Start menu and desktop shortcuts, and opens Shelf. An update runs the
 same installer. Uninstalling is from Windows' settings, as before.
 
+**25 Dec 2026:** the app is installed as Save State, and the installer takes the place of one installed as
+Shelf, moving its shortcuts and its start with Windows ([ADR 011](011-save-state.md#the-desktop-apps-productname-waited)).
+
 ### 11. Whether a game is running, and stopping it
 
 Issue 102 asks that Play turn to Stop while a game runs, as Steam's does, and be right about it.
