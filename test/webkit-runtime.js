@@ -86,6 +86,14 @@
   const marquee = (id) =>
     `<div id="m${id}" style="display:inline-block;width:120px;height:60px;background-image:url(${art(id, 'header.jpg')})">` +
     `<div><img alt="Jogo ${id}" src="${art(id)}" width="40" height="20"></div><div>Jogo ${id}</div></div>`;
+  // Recomendação do fim do início: o jogo está só no miolo (capa e imagens); título, motivo, botões e preço ficam em volta.
+  const single = (id, appid, reasonApp) =>
+    `<div class="home_content_single_ctn" id="${id}"><div class="home_content single"><div class="single_header_ctn"><div class="single_title_ctn">` +
+    `<h2 class="single_title">Jogo ${appid}</h2><div class="home_content_reason">Já que <a href="${app(reasonApp)}">Jogo ${reasonApp}</a> está na sua lista de desejos</div></div>` +
+    `<div class="home_content single_buttonbar"><a href="${app(appid)}"><span>Visitar página do produto</span></a><a role="button" href="#"><span>Ignorar</span></a></div></div>` +
+    `<div class="gamelink home_content_items" data-ds-appid="${appid}"><a class="capsule_image_ctn" href="${app(appid)}"><img alt="" src="${art(appid, 'header.jpg')}" width="180" height="80"></a>` +
+    `<div class="screenshots"><img alt="" src="${art(appid, 'ss_1.600x338.jpg')}" width="60" height="30"></div></div>` +
+    `<div class="discount_block_ctn">R$ 52,19</div></div></div>`;
   const LONG = 'Um texto comprido sobre outra coisa, com bastante conteúdo para não ser a capa de um jogo. '.repeat(6);
   const STORE_HTML =
     `<div id="search">` +
@@ -102,6 +110,7 @@
     `<video class="tab_preview_video"><source id="previewVideo" src="${trailer(60)}"></video>` +
     `<div class="screenshot" id="previewShot" style="height:40px;background-image:url(${art(60, 'ss_1.jpg')})"></div></div></div></div>` +
     `<div id="marquee" style="overflow:hidden;white-space:nowrap">${marquee(60)}${marquee(20)}</div>` +
+    `<div id="singles">${single('single60', 60, 10)}${single('single20', 20, 50)}${single('single50', 50, 10)}</div>` +
     // miniaturas de trailers: o número em /steam/apps/ é do vídeo, não de um jogo (aqui, o mesmo de um jogo adulto)
     `<div id="gallery"><div id="movie1"><img alt="" src="${art(10, 'movie.184x123.jpg')}" width="40" height="20"></div>` +
     `<div id="movie2"><img alt="" src="${art(10, 'd3648c90317ee936369fd886a02a0f54c0a86395/movie_232x130.jpg')}" width="40" height="20"></div>` +
@@ -292,6 +301,12 @@
         String($('tabs').querySelector('[data-ss-adult]')?.id));
       check('faixa animada sem links: some o jogo adulto, pela imagem, com o nome; o outro fica', gone($('m60')) && shown($('m20')),
         `${$('m60').getAttribute('data-ss-adult')} ${$('m20').getAttribute('data-ss-adult')}`);
+      const reason = (id) => $(id).querySelector('.home_content_reason');
+      check('recomendação de um jogo adulto: some o card inteiro, com título, motivo, botões e preço', gone($('single60')),
+        `${$('single60').getAttribute('data-ss-adult')} ${$('single60').offsetHeight}px`);
+      check('as recomendações vizinhas ficam, com o motivo', shown($('single20')) && shown(reason('single20')) && shown($('single50')));
+      check('recomendação de um jogo comum por causa de um adulto: some a frase do motivo inteira', gone(reason('single50')),
+        reason('single50').innerText);
       check('miniatura de trailer não conta como jogo, mesmo com o número de um jogo adulto',
         shown($('movie1')) && shown($('movie2')) && shown($('movie3')) && !asked(150));
       $('previewVideo').setAttribute('src', trailer(20)); // o mouse passa para um jogo comum: a Steam troca o vídeo e as imagens

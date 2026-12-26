@@ -18,6 +18,8 @@
 //   número dele (/steam/apps/<id>/, /store_trailers/<id>/). Do link ou da imagem, a extensão sobe até
 //   o maior bloco que só mostra aquele jogo (a capa com título e preço), sem chegar a um bloco que
 //   mostre outro jogo ou muito mais texto. Um link só de texto, sem imagem, some sozinho.
+//   Nas recomendações do fim do início ("Já que ... está na sua lista de desejos"), data-ds-appid fica
+//   só na capa e nas imagens: some o card em volta, que tem o título, os botões e o preço.
 // - Quais jogos são adultos: a busca traz os descritores de conteúdo no próprio HTML
 //   (data-ds-descids). Para o resto, a extensão pergunta à API da própria loja
 //   (IStoreBrowseService/GetItems), só pelos jogos que aparecem na página. A resposta fica guardada
@@ -58,6 +60,10 @@ const ASSET = [
 ].join(', ');
 const REF = `${DS}, ${LINK}, ${ASSET}`;
 const MEDIA = 'img, video, picture';
+/** O bloco do jogo quando data-ds-appid está só numa parte dele: item da lista de desejos, recomendação do início. */
+const DS_CARD = '[data-rfd-draggable-id], .home_content_single_ctn';
+/** "Já que <jogo> está na sua lista de desejos": sem o nome do jogo, a frase não faz sentido. */
+const REASON = '.home_content_reason';
 const APP_IN_HREF = /\/app\/(\d+)/;
 /**
  * Imagem ou vídeo de um jogo: /store_trailers/<jogo>/... ou /steam/apps/<jogo>/... Miniaturas de trailers
@@ -334,9 +340,9 @@ export function startStoreFilter(overrides: Partial<StoreEnv> = {}): () => void 
     // Linha de lista virtual (lista de desejos): esvazia a linha para a lista medir zero.
     const row = ref.closest('[data-index]');
     if (row) return { el: row, kind: 'row' };
-    if (ref.hasAttribute('data-ds-appid')) return { el: ref.closest('[data-rfd-draggable-id]') ?? ref, kind: 'self' };
-    // Link só de texto (numa descrição, numa lista de nomes): some só ele.
-    if (ref.tagName === 'A' && !ref.querySelector(MEDIA)) return { el: ref, kind: 'self' };
+    if (ref.hasAttribute('data-ds-appid')) return { el: ref.closest(DS_CARD) ?? ref, kind: 'self' };
+    // Link só de texto (numa descrição, numa lista de nomes): some só ele, ou a frase do motivo inteira.
+    if (ref.tagName === 'A' && !ref.querySelector(MEDIA)) return { el: ref.closest(REASON) ?? ref, kind: 'self' };
     const appid = ids[0];
     const sig = ids.join();
     const hit = cards.get(ref);
