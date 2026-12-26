@@ -2542,14 +2542,23 @@ privado. Ou seja, so eu vejo ele no meu shelf."
     trophy wall, the duel, a filter's values, Organize and its count in the header, or in what my own
     assistant reads (MCP); no count or stat has them, `is:private` finds none, and nothing says how
     many there are. They are left out on the server, so no page or file holds one. Nothing is
-    deleted: turned off, they are back. A sync goes on updating them, search still says a game is
-    already on my shelf, and Save State for Windows still knows the games it can start.
+    deleted: turned off, they are back. A sync goes on updating them, and Save State for Windows
+    still knows the games it can start.
   - **Nothing says that anything is hidden** (changed 26 Dec 2026). The owner: "o objetivo é
     justamente esconder para caso alguem usando o pc da outra pessoa não ver essas coisas. Dessa
     forma vc ta literalmente dizendo oooooo tem coisa escondida." Only the setting itself explains
     it.
   - **A hidden game's own address** is "not found" to its account too, in the same words, title and
     API answer as an address with no game.
+  - **Add a game finds a hidden one as any game I do not have** (changed 26 Dec 2026): in the search
+    and in a pasted list it is not marked "In library" or "Archived", and it is never named as a
+    game another one is related to. Added again, it takes the copies it lacked and stays hidden:
+    the status, rating and tags in the form are left aside and what I had written stays, so whoever is
+    at the screen can't change it unseen. The notice says only "Saved." and has Undo; so does a list
+    with one in it, whose count would not add up. "Not this game" says "Saved." too when the game I
+    pick is a hidden one.
+  - **A linked account's counts and lists** in Settings leave them out: games on the shelf, waiting
+    to be placed, no longer listed, and with achievements read.
   - **Making a game private while it is on** takes it away with a notice that says only "Saved."
     and has Undo. The switch reads as it does with the setting off.
   - **Based on** the switch for adult games (3.13), archiving (7.4), and

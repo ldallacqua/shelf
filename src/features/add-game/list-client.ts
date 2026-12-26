@@ -81,7 +81,7 @@ export type NewGame = {
 }
 
 export type Addition =
-  | { added: true; slug: string; title: string; undo: Added }
+  | { added: true; slug: string; title: string; undo: Added; quiet?: true }
   | { added: false; error: Refusal['reason'] }
 
 /** Games added at once, each with its own result. */

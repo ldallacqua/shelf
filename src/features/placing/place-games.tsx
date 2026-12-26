@@ -709,9 +709,11 @@ function PlacingList({ handle }: { handle: string }) {
       })
     }
     notify({
-      message: answer.value.merged
-        ? t('rematchedInto', { title: answer.value.title })
-        : t('rematched', { title: answer.value.title }),
+      message: answer.value.quiet
+        ? errors('saved')
+        : answer.value.merged
+          ? t('rematchedInto', { title: answer.value.title })
+          : t('rematched', { title: answer.value.title }),
     })
   }
 

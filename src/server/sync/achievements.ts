@@ -22,6 +22,7 @@ import {
   achievementSets,
   achievementUnlocks,
   copies,
+  entries,
   platformLinks,
   sourceItems,
 } from '@/server/db/schema'
@@ -58,6 +59,15 @@ export const knownOf = (app: App): KnownApp => ({
   ...(app.progress ? { progress: app.progress } : {}),
 })
 
+/** Whether an account's own private games are left out of what it is shown (spec 11.1). */
+export type Own = { hidePrivate?: boolean }
+
+/** The condition that leaves out the items feeding a game the account hides from itself. */
+export const seenByOwner = (hidePrivate: boolean) =>
+  hidePrivate
+    ? sql`not exists (select 1 from ${copies} inner join ${entries} on ${entries.id} = ${copies.entryId} where ${copies.id} = ${sourceItems.copyId} and ${entries.isPrivate})`
+    : undefined
+
 /**
  * Every game the source put on the shelf, each with its set and the
  * account's progress, if read. A game the source listed but that is not on
@@ -67,6 +77,7 @@ export const shelvedApps = async (
   db: Executor,
   userId: string,
   provider: AchievementProvider,
+  { hidePrivate = false }: Own = {},
 ): Promise<App[]> => {
   const rows = await db
     .select({
@@ -102,6 +113,7 @@ export const shelvedApps = async (
         eq(sourceItems.userId, userId),
         eq(sourceItems.source, provider),
         isNotNull(sourceItems.copyId),
+        seenByOwner(hidePrivate),
       ),
     )
   return rows.map(({ set, progress, copyId, ...app }) => ({

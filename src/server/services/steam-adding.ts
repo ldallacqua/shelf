@@ -58,13 +58,17 @@ export type SteamAddingDeps = {
 
 export const createSteamAdding = (deps: SteamAddingDeps) => {
   const { allPlatforms } = createRecords(deps)
-  return (libraryId: string) => forLibrary(libraryId, deps, allPlatforms)
+  return (libraryId: string, own: Own = {}) => forLibrary(libraryId, deps, allPlatforms, own)
 }
+
+/** Whether its private games are kept from its own account too (spec 11.1). */
+type Own = { hidePrivate?: boolean }
 
 const forLibrary = (
   libraryId: string,
   { db, igdb: api, steam: store, readArt }: SteamAddingDeps,
   allPlatforms: ReturnType<typeof createRecords>['allPlatforms'],
+  { hidePrivate = false }: Own,
 ) => {
   const habits = async (): Promise<Habits> => {
     const rows = await db
@@ -82,16 +86,17 @@ const forLibrary = (
     return { order: [...counts].sort((a, b) => b[1] - a[1]).map(([id]) => id), formats }
   }
 
-  /** The entry of mine a game already stored is, if I have it. */
+  /** The entry of mine a game already stored is, if I have it; without `onShelf` when I hide it from myself. */
   const entryOf = async (
     gameId: string,
-  ): Promise<{ entryId: string; onShelf: OnShelf } | undefined> => {
+  ): Promise<{ entryId: string; onShelf?: OnShelf } | undefined> => {
     const [row] = await db
       .select({
         entryId: entryVersions.entryId,
         slug: games.slug,
         title: games.title,
         archivedAt: entries.archivedAt,
+        isPrivate: entries.isPrivate,
       })
       .from(entryVersions)
       .innerJoin(games, eq(games.id, entryVersions.gameId))
@@ -99,6 +104,7 @@ const forLibrary = (
       .where(and(eq(entryVersions.gameId, gameId), eq(entryVersions.userId, libraryId)))
       .limit(1)
     if (!row) return undefined
+    if (hidePrivate && row.isPrivate) return { entryId: row.entryId }
     return {
       entryId: row.entryId,
       onShelf: {
@@ -149,7 +155,7 @@ const forLibrary = (
       steam: { appId: link, adult: isAdultOnSteam(data), known: held !== undefined },
       ...(data.year ? { year: data.year } : {}),
       ...(data.cover ? { cover: data.cover } : {}),
-      ...(shelved ? { onShelf: shelved.onShelf } : {}),
+      ...(shelved?.onShelf ? { onShelf: shelved.onShelf } : {}),
     }
     return {
       kind: 'game',
@@ -169,7 +175,7 @@ const forLibrary = (
   const placementFor = async (
     input: AddSteamInput,
     gameId: string | undefined,
-  ): Promise<{ placement: Placement; shelved?: OnShelf }> => {
+  ): Promise<{ placement: Placement; shelved?: OnShelf; quiet?: true }> => {
     const wanted = input.copies.map(({ platformId, format, stores }) => ({
       platformId,
       format,
@@ -189,7 +195,7 @@ const forLibrary = (
           entryId: shelved.entryId,
           copies: wanted.filter((copy) => !have.has(`${copy.platformId}:${copy.format}`)),
         },
-        shelved: shelved.onShelf,
+        ...(shelved.onShelf ? { shelved: shelved.onShelf } : { quiet: true }),
       }
     }
     return {
@@ -223,7 +229,7 @@ const forLibrary = (
     }
     const held = await findSteamGame(db, input.appId)
     const art = !held && data.cover ? await readArt(data.cover.id) : undefined
-    const { placement, shelved } = await placementFor(input, held?.id)
+    const { placement, shelved, quiet } = await placementFor(input, held?.id)
     const platforms = new Set([...data.platforms, ...input.copies.map((copy) => copy.platformId)])
     const added = await addFromSteam(
       db,
@@ -246,6 +252,7 @@ const forLibrary = (
       title: shelved?.title ?? stored?.title ?? data.title,
       version: await readVersion(db, libraryId),
       undo: added,
+      ...(quiet ? { quiet } : {}),
     }
   }
 
@@ -261,7 +268,7 @@ const steamAdding = (account: Account) =>
     igdb: igdb(),
     steam: steam(),
     readArt: (id) => readCoverArt(id),
-  }))(account.id)
+  }))(account.id, account)
 
 const refused = (): Promise<Refusal> => Promise.resolve({ ok: false, reason: 'invalid' })
 

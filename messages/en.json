@@ -2284,6 +2284,8 @@
     "show": "Show",
     "undo": "Undo",
     "undone": "Took {title} back off the shelf.",
+    "saved": "Saved.",
+    "savedUndone": "Undone.",
     "errors": {
       "not-signed-in": "Sign in again to add games.",
       "invalid": "Something in the form is not right.",

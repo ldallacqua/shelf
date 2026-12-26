@@ -67,7 +67,8 @@ const sent: { path: string; method: string; body?: unknown }[] = []
 let placing: Placing
 let fails: boolean
 /** What saying which game one is answers with; undefined refuses it. */
-let rematched: { entryId: string; slug: string; title: string; merged: boolean } | undefined
+let rematched:
+  { entryId: string; slug: string; title: string; merged: boolean; quiet?: true } | undefined
 /** What the list is read again as, after. */
 let afterwards: Placing | undefined
 
@@ -425,6 +426,18 @@ describe('PlaceGames', () => {
     )
     expect(titles()).toEqual(['Hades2020', 'Portal'])
     expect(within(tally()).getByText('2 games left to place.')).toBeInTheDocument()
+  })
+
+  it('names nothing when it folds into a game my library does not show me (spec 11.1)', async () => {
+    const user = userEvent.setup()
+    rematched = { entryId: 'elsewhere', slug: 'hades', title: 'Hades', merged: true, quiet: true }
+    renderWithIntl(<PlaceGames />)
+    await screen.findByRole('list', { name: 'Unsorted games' })
+    await user.click(within(rowOf('Celeste')).getByRole('button', { name: 'Not this game' }))
+    await user.click(
+      await within(rowOf('Celeste')).findByRole('button', { name: 'This one: Hades (2018)' }),
+    )
+    await waitFor(() => expect(notices.at(-1)?.message).toBe('Saved.'))
   })
 
   it('keeps the game as it was, saying why, when it cannot be changed', async () => {

@@ -31,7 +31,7 @@ import { gameOfMode, matchByTitle, spellingsOf, strippedTitle } from '@/domain/s
 import type { Account } from '@/server/auth/account'
 import { imageUrl } from '@/domain/igdb/images'
 import { database, type Db } from '@/server/db/client'
-import { copies, entryVersions, games } from '@/server/db/schema'
+import { copies, entries, entryVersions, games } from '@/server/db/schema'
 import { igdb } from '@/server/igdb'
 import type { IgdbApi } from '@/server/igdb/api'
 import { IgdbError } from '@/server/igdb/client'
@@ -84,6 +84,7 @@ import { isAchievementProvider } from '@/domain/achievements/achievements'
 import { achievementsFor } from '@/server/services/achievements'
 import { achievementsTag } from '@/server/services/tags'
 import { open, seal } from '@/server/sync/sealed'
+import type { Own } from '@/server/sync/achievements'
 import { SourceError } from '@/server/sync/source-error'
 import { steam, type Steam } from '@/server/sync/steam'
 
@@ -149,14 +150,12 @@ export const createSync = (deps: SyncDeps) => {
       },
     },
   }
-  return (libraryId: string) =>
-    forLibrary(libraryId, {
-      db: deps.db,
-      api: deps.igdb,
-      records,
-      adapters,
-      readArt: deps.readArt,
-    })
+  return (libraryId: string, own: Own = {}) =>
+    forLibrary(
+      libraryId,
+      { db: deps.db, api: deps.igdb, records, adapters, readArt: deps.readArt },
+      own,
+    )
 }
 
 type LibraryDeps = {
@@ -170,7 +169,12 @@ type LibraryDeps = {
 /** Asked before games are put on the shelf, with how many; throws to refuse. */
 export type Allowance = (games: number) => Promise<void>
 
-const forLibrary = (libraryId: string, { db, api, records, adapters, readArt }: LibraryDeps) => {
+const forLibrary = (
+  libraryId: string,
+  { db, api, records, adapters, readArt }: LibraryDeps,
+  /** Every game is synced; what the account is shown leaves out those it hides from itself. */
+  own: Own,
+) => {
   const linkOf = async (source: SyncSource): Promise<Link> => {
     const link = await readLink(db, libraryId, source)
     if (!link) throw new LibraryError('not-found', `This shelf is not linked to ${source}`)
@@ -608,7 +612,7 @@ const forLibrary = (libraryId: string, { db, api, records, adapters, readArt }: 
       await noteSynced(db, libraryId, source, now)
     }
     return {
-      link: await viewOf(db, await linkOf(source)),
+      link: await viewOf(db, await linkOf(source), own),
       added,
       remaining: left,
       version: await readVersion(db, libraryId),
@@ -656,7 +660,14 @@ const forLibrary = (libraryId: string, { db, api, records, adapters, readArt }: 
       .from(copies)
       .innerJoin(entryVersions, eq(entryVersions.entryId, copies.entryId))
       .innerJoin(games, eq(games.id, entryVersions.gameId))
-      .where(and(inArray(copies.id, [...copyIds]), eq(entryVersions.relation, 'primary')))
+      .innerJoin(entries, eq(entries.id, copies.entryId))
+      .where(
+        and(
+          inArray(copies.id, [...copyIds]),
+          eq(entryVersions.relation, 'primary'),
+          own.hidePrivate ? eq(entries.isPrivate, false) : undefined,
+        ),
+      )
     return new Map(rows.map((row) => [row.copyId, { slug: row.slug, title: row.title }]))
   }
 
@@ -703,7 +714,7 @@ const forLibrary = (libraryId: string, { db, api, records, adapters, readArt }: 
   }
 
   const list = async (source: SyncSource, which: ItemList): Promise<ItemView[]> => {
-    const items = await listItems(db, await linkOf(source), which)
+    const items = await listItems(db, await linkOf(source), which, own)
     const shelved = await shelvedAs(items.flatMap((item) => (item.copyId ? [item.copyId] : [])))
     const matches = which === 'needs-you' ? await matchesOf(items) : new Map<number, ItemMatch>()
     return items.map((item) => {
@@ -787,7 +798,7 @@ const forLibrary = (libraryId: string, { db, api, records, adapters, readArt }: 
   }
 
   const links = async () =>
-    Promise.all((await readLinks(db, libraryId)).map((link) => viewOf(db, link)))
+    Promise.all((await readLinks(db, libraryId)).map((link) => viewOf(db, link, own)))
 
   return { step, games: someGames, list, answer, confirmMany, links, linkOf }
 }
@@ -803,14 +814,14 @@ export type Answer =
 /* For routes: the signed-in account, on its own library, this server's IGDB and sources. */
 
 let shared: ReturnType<typeof createSync> | undefined
-export const syncFor = (libraryId: string) =>
+export const syncFor = (libraryId: string, own?: Own) =>
   (shared ??= createSync({
     db: database(),
     igdb: igdb(),
     readArt: (id) => readCoverArt(id),
     steam: steam(),
     nintendo: nintendo(),
-  }))(libraryId)
+  }))(libraryId, own)
 
 const sourceParam = z.custom<SyncSource>(isSyncSource)
 
@@ -824,7 +835,7 @@ const invalid = (): Promise<Refusal> => Promise.resolve({ ok: false, reason: 'in
 /** Every source, and this account's link to each. */
 export const myPlatforms = () =>
   forAccount(async (account) => {
-    const links = await syncFor(account.id).links()
+    const links = await syncFor(account.id, account).links()
     return (Object.keys(SOURCES) as SyncSource[]).map((source) => ({
       source,
       ready: SOURCES[source].ready,
@@ -863,7 +874,7 @@ export const syncMine = (source: unknown, body: unknown) => {
   if (!which || !parsed.success) return invalid()
   return forAccount(async (account) => {
     if (parsed.data.read) await spend(account, 'read')
-    const step = await syncFor(account.id).step(which, {
+    const step = await syncFor(account.id, account).step(which, {
       read: parsed.data.read,
       allow: allowance(account),
     })
@@ -892,7 +903,7 @@ export const syncGames = async (account: Account, apps: readonly string[]) => {
   if (apps.length === 0 || !(await readLink(database(), account.id, 'steam'))) return
   await quietly(async () => {
     await spend(account, 'achievements')
-    await syncFor(account.id).games('steam', apps, allowance(account))
+    await syncFor(account.id, account).games('steam', apps, allowance(account))
   })
   await quietly(async () => {
     const read = await achievementsFor(account.id).readNow('steam', apps)
@@ -919,7 +930,7 @@ export const listMine = (source: unknown, which: unknown) => {
   const from = ready(source)
   const parsed = z.enum(itemLists).safeParse(which)
   if (!from || !parsed.success) return invalid()
-  return forAccount((account) => syncFor(account.id).list(from, parsed.data))
+  return forAccount((account) => syncFor(account.id, account).list(from, parsed.data))
 }
 
 const format = z.custom<Format>(isFormat)
@@ -941,7 +952,8 @@ export const answerMine = (source: unknown, itemId: unknown, body: unknown) => {
   const parsed = answerShape.safeParse(body)
   if (!which || !id.success || !parsed.success) return invalid()
   return forAccount(
-    (account) => syncFor(account.id).answer(which, id.data, parsed.data, allowance(account)),
+    (account) =>
+      syncFor(account.id, account).answer(which, id.data, parsed.data, allowance(account)),
     true,
   )
 }
@@ -960,7 +972,7 @@ export const confirmManyMine = (source: unknown, body: unknown) => {
   if (!which || !parsed.success) return invalid()
   return forAccount(
     (account) =>
-      syncFor(account.id).confirmMany(
+      syncFor(account.id, account).confirmMany(
         which,
         parsed.data.ids,
         parsed.data.answer.format,
@@ -975,10 +987,10 @@ export const setMyDaily = (source: unknown, body: unknown) => {
   const parsed = z.object({ daily: z.boolean() }).safeParse(body)
   if (!which || !parsed.success) return invalid()
   return forAccount(async (account) => {
-    const sync = syncFor(account.id)
+    const sync = syncFor(account.id, account)
     await sync.linkOf(which)
     await setDaily(database(), account.id, which, parsed.data.daily)
-    return viewOf(database(), await sync.linkOf(which))
+    return viewOf(database(), await sync.linkOf(which), account)
   }, true)
 }
 

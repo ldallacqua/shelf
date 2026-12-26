@@ -2284,6 +2284,8 @@
     "show": "Mostrar",
     "undo": "Desfazer",
     "undone": "{title} saiu da estante de novo.",
+    "saved": "Salvo.",
+    "savedUndone": "Desfeito.",
     "errors": {
       "not-signed-in": "Entre de novo para adicionar jogos.",
       "invalid": "Algo no formulário não está certo.",
