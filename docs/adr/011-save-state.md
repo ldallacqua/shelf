@@ -114,6 +114,9 @@ repository's addresses on to the new one, checked with the installed apps' own a
   exists, and every app up to 0.20.0 would stop finding updates. Later apps ask the new address.
 - **`installerIn` takes installers under both names,** since releases up to 0.20.0 name the old one.
 - **An old link to an issue may answer "not found"** to someone signed out, so the documents link the new name.
+- **Vercel finds a project's repository by its name too.** The older project's Vercel project, `save-state`, began to
+  build this repository's first pull request under the new name; it was connected again, to `save-state-old`,
+  before anything merged.
 - Kept: the Vercel projects (`shelf-ldallacqua`, `shelf-storybook`), `package.json`'s name and the folder a
   person cloned into.
 
