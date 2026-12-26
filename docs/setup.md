@@ -34,7 +34,7 @@ I will remind you at the start of each step that has a session.
 ## A. Vercel project
 
 **Done on 13 Oct 2026**, by option 1. The project is `shelf-ldallacqua` under "dallacqua's
-projects", connected to `ldallacqua/shelf`.
+projects", connected to `ldallacqua/save-state`.
 
 **When:** after I open the pull request for build step 1. I will say so.
 
@@ -53,7 +53,7 @@ read the `shelf` repository; allow it for that one repository.
 ### Option 2: the dashboard
 
 1. Go to [vercel.com](https://vercel.com) and sign in **with GitHub**, as `ldallacqua`.
-2. **Add New**, then **Project**, then **Import Git Repository**. Pick `ldallacqua/shelf`.
+2. **Add New**, then **Project**, then **Import Git Repository**. Pick `ldallacqua/save-state`.
    If it is not listed, choose **Adjust GitHub App Permissions** and grant access to that one
    repository.
 3. **Project name:** `shelf-ldallacqua`.

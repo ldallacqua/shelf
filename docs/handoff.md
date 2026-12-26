@@ -34,6 +34,9 @@ name changes in a pull request of its own). Two branches, in this order, and the
   `/welcome` are new; an update waits for a press on **Update** instead of going in at the start; a slow download
   source says it is still being read, and can be cancelled. `pnpm desktop:check` passed on all of it together.
   Published with the owner's OK on 25 Dec 2026. An app up to 0.19.1 still updates to it by itself.
+- **The repository is `ldallacqua/save-state`** since 26 Dec 2026, and the older project of that name is
+  `ldallacqua/save-state-old`. GitHub forwards the old name, which apps up to 0.20.0 update through: never make
+  another repository called `shelf` ([ADR 011](adr/011-save-state.md#the-repositorys-name-waited-too)).
 - **Later:** the old address redirects to the domain (step 10), once the installed apps have updated; until
   then an app from before step 8 would be sent to the browser.
 
@@ -123,7 +126,7 @@ UI/UX review before it merges").
   tokens, so expect roughly half a million tokens for a screen.
 - **The pilot, sign in and sign up**, is [docs/review/00-sign-in-up.md](review/00-sign-in-up.md): axe found nothing,
   and the review found 16 things. **Nothing is fixed**: the week's tokens were running out, so the owner deferred
-  the fixes to [#217](https://github.com/ldallacqua/shelf/issues/217). The owner decides 3 (a way back in for a
+  the fixes to [#217](https://github.com/ldallacqua/save-state/issues/217). The owner decides 3 (a way back in for a
   forgotten password), 11 ("nome de usuário" for "identificador") and 16 (a shelf beside sign-up), and whether a
   failed AA criterion should always be a Blocker.
 - **Next:** #217's fixes, then screen 01, the library (`library`, `library-wall`, `library-list`,
@@ -508,7 +511,7 @@ app has no page to send through, so it waits for the window.
 ## Now: the owner's issues, highest priority first (27 Oct 2026)
 
 The owner: "look at shelf issues and start by the highest priority items". The issues are
-[on GitHub](https://github.com/ldallacqua/shelf/issues), labelled P0 (most urgent) to P3.
+[on GitHub](https://github.com/ldallacqua/save-state/issues), labelled P0 (most urgent) to P3.
 
 - **#62 (P0), the filters beside the library on a wide screen, is built** (architecture section 25,
   row "Filters beside"). From 1536px; the library's page widens with it, to 2560px. The
@@ -898,7 +901,7 @@ is built so, architecture section 25's first row.
   Playwright test does.
 - **Next,** as ADR 003 lays out: PlayStation and Xbox, then step 10, the final review, ⏸.
 
-## Done: Nintendo is built ([#29](https://github.com/ldallacqua/shelf/pull/29)) and linked on production
+## Done: Nintendo is built ([#29](https://github.com/ldallacqua/save-state/pull/29)) and linked on production
 
 After the review of #26 below, the owner chose the route for Nintendo: "Build Nintendo from
 the Store app's play history: I sign in on Nintendo's own page and Shelf keeps the session
@@ -911,7 +914,7 @@ Nintendo"; how it looks and behaves is spec 4.4.
   Vercel, production was redeployed with it, and the owner linked their Nintendo account. The
   real play history listed 38 games; 24 matched. The owner expected games on the shelf: none
   go there before Cartridge or Download, and the card said "Up to date" with 38 waiting, and
-  mixed the matched games with the unmatched ones. [#30](https://github.com/ldallacqua/shelf/pull/30)
+  mixed the matched games with the unmatched ones. [#30](https://github.com/ldallacqua/save-state/pull/30)
   fixed what that showed:
   - Nintendo's spellings (ADR 003, "Nintendo's names, as IGDB writes them"): an en dash where
     IGDB has a hyphen or a colon, and "Nintendo Switch 2 Edition" or "for Nintendo Switch" at
@@ -926,10 +929,10 @@ Nintendo"; how it looks and behaves is spec 4.4.
     Complete Edition, Vampire Crawlers and one more, which need Find it. Resident Evil 4 (2011)
     and Devil May Cry 1 and 2 (2012) are IGDB's records of the HD versions Switch has.
   - After #30 deployed, the owner's list matched 30 of 38, the six expected. Warframe came
-    twice, under two title ids; [#31](https://github.com/ldallacqua/shelf/pull/31) shows such
+    twice, under two title ids; [#31](https://github.com/ldallacqua/save-state/pull/31) shows such
     a game as one row, answered once, and counts it once.
   - The owner then saw a row's buttons come back for a second before it left the list;
-    [#32](https://github.com/ldallacqua/shelf/pull/32) takes it off the list the moment it is
+    [#32](https://github.com/ldallacqua/save-state/pull/32) takes it off the list the moment it is
     answered, and puts it back only if the answer fails.
 - **`PLATFORM_TOKEN_KEY`** ([setup F](setup.md#f-nintendo-sync)) seals Nintendo's session.
   Never change it now that the owner has linked Nintendo.
@@ -951,7 +954,7 @@ Nintendo"; how it looks and behaves is spec 4.4.
 
 ## Done: #26 reviewed (24 Oct 2026)
 
-[#26](https://github.com/ldallacqua/shelf/pull/26) was merged without its last checks; they
+[#26](https://github.com/ldallacqua/save-state/pull/26) was merged without its last checks; they
 were run on 24 Oct 2026. `pnpm check` passed on `main`; with the test doubles, in both themes,
 both languages and on a phone, "Left out" says Wallpaper Engine is software on Steam, Unsorted
 is in the status row only on a shelf with unsorted games, wall tiles and list rows carry the
@@ -961,7 +964,7 @@ home 91, library 83, wall 85, game page 95, as at step 9. On production, 500 of 
 were unsorted, the software was off the shelf, FreshWomen: Season 2 had matched, and eight
 add-ons sold as games (Kane's Wrath, Zero Hour, Portal with RTX…) were games.
 
-Fixed after it ([#28](https://github.com/ldallacqua/shelf/pull/28)): the
+Fixed after it ([#28](https://github.com/ldallacqua/save-state/pull/28)): the
 store was asked again at every step while it was down (now once a read); Unsorted left the
 status row under a filter that matched none of them, and sat past a phone's edge when pressed;
 Black Ops II's zombies, whose store page names no game, did not join Black Ops II (it now
@@ -974,7 +977,7 @@ multiplayer hours on its copy (an assistant cannot read Turso); and the two choi
 
 ### What the review was asked to do (the owner's ask, 23 Oct 2026)
 
-[#26](https://github.com/ldallacqua/shelf/pull/26) (Unsorted, and Steam's store leaving out
+[#26](https://github.com/ldallacqua/save-state/pull/26) (Unsorted, and Steam's store leaving out
 what is not a game) was merged and deployed without the last checks, because the assistant
 that built it was running out of room: "just merge everything to main ... another AI will
 take the work of reviewing this". Do these before anything below, and fix what they find:
@@ -1042,7 +1045,7 @@ part, "Built: Steam", is how a source is added), then `src/server/services/sync.
 - **The owner asked for sync after step 9** (23 Oct 2026): "start with steam. deploy, then
   let's do nintendo", built so that every platform fits, Steam and Nintendo first "since they
   are the platforms I use". Step 10, the final review, waits until sync is done.
-- **Steam is built and deployed** ([#24](https://github.com/ldallacqua/shelf/pull/24), then
+- **Steam is built and deployed** ([#24](https://github.com/ldallacqua/save-state/pull/24), then
   this pull request: Valve's button, and Steam offered on an empty shelf). [ADR
   003](adr/003-platform-sync.md), "Built: Steam"; spec 4.4. Linked on the account page
   (Platforms) through Steam's own sign-in; a first sync puts every matched game on the shelf
@@ -1119,20 +1122,20 @@ resumes it with another assistant. What is known so far:
 
 ## Step 9, the trophy wall and the passes
 
-- **Step 8 is merged and deployed** ([#19](https://github.com/ldallacqua/shelf/pull/19),
+- **Step 8 is merged and deployed** ([#19](https://github.com/ldallacqua/save-state/pull/19),
   22 Oct 2026, the owner's approval: "looks good, go ahead"). Then the owner asked for step 9.
 - **Step 9 starts with the trophy wall** (spec 3.9), which section 22 of the architecture
   had left to no step. Then the passes: the daily refresh (it needs `CRON_SECRET`, [setup
   D](setup.md#d-daily-refresh), from the owner), security headers, phone and tablet polish
   with the gestures left from step 3, the accessibility audit, and speed work. Step 10 is the
   final review, ⏸.
-- **Done so far at step 9:** the trophy wall ([#20](https://github.com/ldallacqua/shelf/pull/20));
-  the daily refresh and the security headers ([#21](https://github.com/ldallacqua/shelf/pull/21));
+- **Done so far at step 9:** the trophy wall ([#20](https://github.com/ldallacqua/save-state/pull/20));
+  the daily refresh and the security headers ([#21](https://github.com/ldallacqua/save-state/pull/21));
   the phone's gestures (a game's sheet at two heights, scrubbing a compact ledge), folding a
   shelf away wider than a phone, and the 3D wall on a tablet held upright. From the
   accessibility audit, against spec 12 and 13: a filter or sort change now says what it left
   ("42 games, sorted by My rating, descending"), and a tablet held upright opens a game as a
-  sheet from the bottom, at the phone's two heights ([#22](https://github.com/ldallacqua/shelf/pull/22)).
+  sheet from the bottom, at the phone's two heights ([#22](https://github.com/ldallacqua/save-state/pull/22)).
   Speed: the stylesheet is written into each page, a library's page names its first covers
   in its head, and Martian Mono's stand-in no longer moves the shelf when the font arrives
   (architecture, section 25). Step 9 is done; step 10, the final review, is next, ⏸.
@@ -1153,12 +1156,12 @@ resumes it with another assistant. What is known so far:
 - **The seed's finish days changed at step 9** (architecture, section 25): run `pnpm seed`
   again after pulling, or the browser tests serve the old days.
 
-- **Accounts are merged and deployed** ([#17](https://github.com/ldallacqua/shelf/pull/17),
+- **Accounts are merged and deployed** ([#17](https://github.com/ldallacqua/save-state/pull/17),
   22 Oct 2026): `/en/u/lucas` and the old addresses' redirects checked on production. The
   owner went without a Turso backup: the library there held one game. The first account was
   named by its email address, which its shelf's title showed to everyone; settling the
   accounts now gives such an account its handle as its name
-  ([#18](https://github.com/ldallacqua/shelf/pull/18)). Its merge started no production
+  ([#18](https://github.com/ldallacqua/save-state/pull/18)). Its merge started no production
   build, so it was deployed through Vercel's API, as below; production's shelf now reads
   "lucas's shelf".
 - **The landing page is a product page** (spec 15), built from an example shelf of 61 sample
@@ -1186,7 +1189,7 @@ resumes it with another assistant. What is known so far:
   longer read and can be deleted from Vercel afterwards.
 - **A forgotten password** has no email reset: `pnpm account:password <handle>`, with the
   database's settings in the environment, prints a new one once.
-- **Step 7 is merged** ([#11](https://github.com/ldallacqua/shelf/pull/11)).
+- **Step 7 is merged** ([#11](https://github.com/ldallacqua/save-state/pull/11)).
 - **Sign-in changed from GitHub to one account with an email address and password** (21 Oct
   2026), at the owner's request after reading what GitHub sign-in asked of them; then to
   accounts for anyone, above.
@@ -1294,10 +1297,10 @@ resumes it with another assistant. What is known so far:
 
 ## Step 6 is merged
 
-- [#9](https://github.com/ldallacqua/shelf/pull/9), and after the owner's first look
-  ([#10](https://github.com/ldallacqua/shelf/pull/10)): the panel no longer slides in a second
+- [#9](https://github.com/ldallacqua/save-state/pull/9), and after the owner's first look
+  ([#10](https://github.com/ldallacqua/save-state/pull/10)): the panel no longer slides in a second
   time as the cover lands, and it has a button to the game's full page.
-- **Step 5 is merged** ([#8](https://github.com/ldallacqua/shelf/pull/8)), with the owner's
+- **Step 5 is merged** ([#8](https://github.com/ldallacqua/save-state/pull/8)), with the owner's
   first-review fixes: ghosts while the library loads, and the phone's shelf kept to the screen.
 
 ## Step 6: the game page
@@ -1439,7 +1442,7 @@ resumes it with another assistant. What is known so far:
 ## Where things stood on the Mac
 
 - **Branch `build-steps-2-3-library`**, pull request
-  [#5](https://github.com/ldallacqua/shelf/pull/5) (open, not draft). It holds build steps 2
+  [#5](https://github.com/ldallacqua/save-state/pull/5) (open, not draft). It holds build steps 2
   and 3. The last commit is the one that adds this file.
 - **The owner approved the look of steps 2 and 3** ("design looks good, I might need to do
   some changes in the future") and asked for the recommended extra speed pass, with all
@@ -1531,7 +1534,7 @@ happens again, run macOS WebKit with `--workers=1`, or leave WebKit to the Linux
 
 ## Setting up the new computer
 
-- `git clone git@github.com:ldallacqua/shelf.git`, `git checkout build-steps-2-3-library`,
+- `git clone git@github.com:ldallacqua/save-state.git`, `git checkout build-steps-2-3-library`,
   Node 24 (`.nvmrc`), `pnpm install`, `pnpm seed`.
 - **`.env.local` is not in the repository.** It holds `TWITCH_CLIENT_ID` and
   `TWITCH_CLIENT_SECRET` (the IGDB credentials), which came from the reference app on the

@@ -61,7 +61,6 @@ lose a choice, or break a link between two programs, for no word anyone reads.
 | Every `shelf:*` device-storage key and the `shelf:played` event | Lose each device's preferences (colors, covers or compact, collapsed shelves, setup's place), and the page and app would stop hearing each other |
 | `com.ldallacqua.shelf`: the app's identifier and the Credential Manager service (`vault.rs`) | Orphan every sign-in kept for OneDrive, Google Drive and Real-Debrid, and move the app's folders |
 | `package.json`'s name, `.data/shelf.db`, every `SHELF_*` variable | Break every machine's environment and the deployed settings |
-| The GitHub repository `ldallacqua/shelf` and the updater's address | Break updates: an installed app looks for `latest.json` there |
 | Cargo's package name, `shelf-desktop`, and temporary-folder prefixes | Change nothing a person sees, and strand folders from an earlier run |
 | The MCP server's machine name `shelf` (its title is Save State) | Break the clients that were set up against it |
 | The user agents sent to other services (`Shelf/{version}`, `ShelfForWindows/{version}`, Nintendo's `Shelf`) | Change how three services know the program |
@@ -103,6 +102,23 @@ value. The first release after 0.19.0 brings it. What was decided:
 - **The proof runs on GitHub's computers,** never on the owner's: `.github/workflows/desktop-upgrade.yml`
   installs the released 0.18.0 and 0.19.0, brings the new installer to them as the updater and as a person
   would, and has a 0.19.0 update itself from start to finish.
+
+## The repository's name waited too
+
+**Done, 26 Dec 2026.** The owner asked for it: `ldallacqua/shelf` is now `ldallacqua/save-state`, and the older
+project that had that name is `ldallacqua/save-state-old`, private as it was. This record had kept the old name,
+since an installed app looks for `latest.json` there. It still does, and finds it: GitHub sends a renamed
+repository's addresses on to the new one, checked with the installed apps' own address on the day.
+
+- **Never make another repository called `shelf` in this account.** GitHub's forwarding ends the moment one
+  exists, and every app up to 0.20.0 would stop finding updates. Later apps ask the new address.
+- **`installerIn` takes installers under both names,** since releases up to 0.20.0 name the old one.
+- **An old link to an issue may answer "not found"** to someone signed out, so the documents link the new name.
+- **Vercel finds a project's repository by its name too.** The older project's Vercel project, `save-state`, began to
+  build this repository's first pull request under the new name; it was connected again, to `save-state-old`,
+  before anything merged.
+- Kept: the Vercel projects (`shelf-ldallacqua`, `shelf-storybook`), `package.json`'s name and the folder a
+  person cloned into.
 
 ## The domain moves separately
 

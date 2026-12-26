@@ -8,8 +8,8 @@ does not start either phase or authorize a desktop release.
 ## Starting point
 
 Phases 1 and 2 are complete. Games open as full pages, with the library beside them on
-wide screens. PRs [184](https://github.com/ldallacqua/shelf/pull/184) and
-[185](https://github.com/ldallacqua/shelf/pull/185) are merged and deployed. The last
+wide screens. PRs [184](https://github.com/ldallacqua/save-state/pull/184) and
+[185](https://github.com/ldallacqua/save-state/pull/185) are merged and deployed. The last
 implementation commit on main is `1302295` (PR 185).
 
 The sidebar now has Library, search, then an aligned grouping/Ready to play row, with
