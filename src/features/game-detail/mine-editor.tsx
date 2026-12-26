@@ -340,9 +340,9 @@ export function MineEditor({
       return
     }
     records.delete(slug)
-    // It names no game: someone else may be looking.
+    // It names no game and says nothing of hiding: someone else may be looking.
     notify({
-      message: t('hiddenFromMe'),
+      message: t('privateSaved'),
       actions: [
         {
           label: errors('undo'),
@@ -356,7 +356,7 @@ export function MineEditor({
             }
             setPrivateNow(slug, false)
             announceChange({ version: back.value.version })
-            notify({ message: t('noLongerPrivate') })
+            notify({ message: t('privateUndone') })
             router.refresh()
           },
         },
@@ -646,7 +646,6 @@ export function MineEditor({
           <div className={mineGroupRuled}>
             <PrivateField
               checked={owned.private}
-              hides={hidesPrivate}
               leaving={leaving}
               onChange={(next) => {
                 if (left.current) return

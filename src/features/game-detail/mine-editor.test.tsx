@@ -233,24 +233,26 @@ describe('MineEditor, while I hide my private games from myself (spec 11.1)', ()
   })
   afterEach(() => forgetAccount())
 
-  it('says it will leave, then leaves, with the way back in a notice that names no game', async () => {
+  it('leaves, with the way back in a notice, and says nowhere that anything is hidden', async () => {
     server.games.set('veiled', { ...wished('veiled', []), status: 'backlog' })
     const onRemoved = vi.fn()
     renderWithIntl(
       <MineEditor slug="veiled" level="h3" minor="h4" onRemoved={onRemoved} fallback={null} />,
     )
-    const toggle = await screen.findByRole('switch', { name: /hides this one from you too/ })
+    const toggle = await screen.findByRole('switch', { name: /^Private/ })
+    // The switch reads as it does for anyone: no word on hiding beside it.
+    expect(toggle).toHaveAccessibleName(
+      /^Private\s?Only you see this game, here and on a public shelf\.$/,
+    )
     await userEvent.click(toggle)
     expect(client.update).toHaveBeenCalledWith('entry-veiled', { private: true })
     expect(onRemoved).toHaveBeenCalled()
     const [notice] = notices.notify.mock.lastCall!
-    expect(notice.message).toBe('Marked private and hidden from you.')
+    expect(notice.message).toBe('Saved.')
 
     await act(async () => notice.actions[0].run())
     expect(client.update).toHaveBeenLastCalledWith('entry-veiled', { private: false })
-    expect(notices.notify).toHaveBeenLastCalledWith({
-      message: 'No longer private, and back on your shelf.',
-    })
+    expect(notices.notify).toHaveBeenLastCalledWith({ message: 'Undone.' })
   })
 
   it('leaves a second press aside while it is saved: it must not end up public', async () => {
@@ -270,7 +272,7 @@ describe('MineEditor, while I hide my private games from myself (spec 11.1)', ()
     expect(onRemoved).toHaveBeenCalledOnce()
   })
 
-  it('takes the place of the page the router keeps, until Undo', async () => {
+  it('leaves no such game on the page the router keeps, until Undo', async () => {
     server.games.set('veiled-4', { ...wished('veiled-4', []), status: 'backlog' })
     const page = (handle: string) => (
       <UnlessHidden handle={handle} slug="veiled-4" title="Veiled">
@@ -279,14 +281,15 @@ describe('MineEditor, while I hide my private games from myself (spec 11.1)', ()
     )
     renderWithIntl(
       <>
-        {page('sample')}
         {page('someone-else')}
+        {page('sample')}
         <MineEditor slug="veiled-4" level="h3" minor="h4" onRemoved={vi.fn()} fallback={null} />
       </>,
     )
     await userEvent.click(await screen.findByRole('switch', { name: /^Private/ }))
-    expect(await screen.findByText('This game is hidden.')).toBeInTheDocument()
-    expect(document.title).toBe('Hidden game · Save State')
+    expect(await screen.findByText('There is no game at this address.')).toBeInTheDocument()
+    expect(document.title).toBe('Game not found · Save State')
+    expect(document.body).not.toHaveTextContent(/hidden|hides/i)
     expect(screen.queryByText('The page on sample')).toBeNull()
     expect(screen.getByText('The page on someone-else')).toBeInTheDocument()
 
@@ -296,7 +299,7 @@ describe('MineEditor, while I hide my private games from myself (spec 11.1)', ()
     expect(document.title).toBe('Veiled · Save State')
   })
 
-  it('takes its place too when the setting is turned on only after', async () => {
+  it('leaves none there either when the setting is turned on only after', async () => {
     accountChanged({ handle: 'sample', name: 'Sample', shelfPublic: true })
     server.games.set('veiled-5', { ...wished('veiled-5', []), status: 'backlog' })
     renderWithIntl(
@@ -307,11 +310,11 @@ describe('MineEditor, while I hide my private games from myself (spec 11.1)', ()
     const toggle = await screen.findByRole('switch', { name: /^Private/ })
     await userEvent.click(toggle)
     await waitFor(() => expect(toggle).toBeChecked())
-    expect(screen.queryByText('This game is hidden.')).toBeNull()
+    expect(screen.queryByText('There is no game at this address.')).toBeNull()
     act(() =>
       accountChanged({ handle: 'sample', name: 'Sample', shelfPublic: true, hidePrivate: true }),
     )
-    expect(screen.getByText('This game is hidden.')).toBeInTheDocument()
+    expect(screen.getByText('There is no game at this address.')).toBeInTheDocument()
   })
 
   it('stays, saying why, when it cannot be saved', async () => {

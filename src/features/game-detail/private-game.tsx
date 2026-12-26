@@ -13,7 +13,6 @@ import { useLibraryChange } from '@/features/owner/library-change'
 import { GameAbove } from '@/features/library-beside/steps'
 
 import { GameDetail } from './game-detail'
-import { GameHidden } from './game-hidden'
 import { GameMissing } from './game-missing'
 import { GameSkeleton } from './game-skeleton'
 import { FromLibrary } from './hand-off'
@@ -26,12 +25,7 @@ const waiting = (
   </FromLibrary>
 )
 
-type Loaded = {
-  library: Library
-  facts?: GameFacts
-  /** It is a private game, which this account hides from itself (spec 11.1). */
-  hidden?: boolean
-}
+type Loaded = { library: Library; facts?: GameFacts }
 
 /** One's own game, fetched fresh: the library it stands in, and what its page shows beyond it. */
 const loadGame = async (slug: string): Promise<Loaded> => {
@@ -39,11 +33,7 @@ const loadGame = async (slug: string): Promise<Loaded> => {
     loadMine(),
     fetch(factsAddress({ kind: 'mine' }, 0, slug), { cache: 'no-store' }),
   ])
-  if (response.status === 404) {
-    const answer = (await response.json().catch(() => undefined)) as
-      { error?: { code?: string } } | undefined
-    return { library, hidden: answer?.error?.code === 'hidden' }
-  }
+  if (response.status === 404) return { library }
   if (!response.ok) throw new Error(`A game's facts answered ${response.status}`)
   return { library, facts: (await response.json()) as GameFacts }
 }
@@ -65,11 +55,10 @@ function MyGame({ slug, handle }: { slug: string; handle: string }) {
   }, [slug, changed])
 
   const game = own?.library.games.find((each) => each.slug === slug)
-  usePageTitle(own?.facts && !own.hidden ? game?.title : undefined, game?.private === true)
+  usePageTitle(own?.facts ? game?.title : undefined, game?.private === true)
 
   if (failed) throw new Error('This game could not be read.')
   if (!own) return waiting
-  if (own.hidden) return <GameHidden />
   if (!game || !own.facts) return <GameMissing />
   const platforms = new Map(own.facts.names.platform.map((platform) => [platform.id, platform]))
   return (
