@@ -1,4 +1,26 @@
 {
+  "Welcome": {
+    "metaTitle": "Boas-vindas",
+    "eyebrow": "Save State para Windows",
+    "title": "Boas-vindas ao Save State",
+    "lead": "A mesma estante do site, numa janela própria, com o que só um app no seu PC consegue fazer.",
+    "same": "Já tem uma estante no site? Entre com a mesma conta.",
+    "cardsHeading": "O que só o app faz",
+    "cards": {
+      "play": {
+        "title": "Aperte Jogar",
+        "body": "Abra um jogo pelo arquivo dele, escolhido uma vez, ou pela Steam. O botão Prontos para jogar então mostra só o que este PC consegue abrir."
+      },
+      "hours": {
+        "title": "Suas horas, contadas",
+        "body": "Enquanto você joga um jogo de PC que o Save State consegue abrir, o tempo vai para a sua estante, somado entre seus PCs. Para contar, o app abre com o Windows, na bandeja. Dá para desligar nas Configurações."
+      },
+      "saves": {
+        "title": "Saves com backup",
+        "body": "Num jogo que você abre pelo arquivo, ative: os saves ganham backup neste PC quando você para. Escolha uma pasta, o OneDrive ou o Google Drive, e eles chegam também aos seus outros PCs."
+      }
+    }
+  },
   "ThisComputer": {
     "title": "Este computador",
     "intro": "O Save State para Windows anota de qual dos seus computadores veio cada sessão de jogo. Dê um nome a este para diferenciá-los. Só você vê.",
@@ -207,7 +229,7 @@
     "pages": {
       "app": {
         "title": "App",
-        "description": "Abrir com o Windows, e o nome deste computador"
+        "description": "Atualizações, abrir com o Windows e o nome deste computador"
       },
       "download-sources": {
         "title": "Fontes de download",
@@ -221,6 +243,20 @@
         "title": "Saves",
         "description": "Quanto dos saves de cada jogo é guardado"
       }
+    },
+    "updates": {
+      "title": "Atualizações",
+      "version": "Versão {version}",
+      "checked": "Última verificação {when}",
+      "body": "O Save State procura uma versão nova a cada hora e só instala quando você mandar.",
+      "check": "Procurar atualizações",
+      "again": "Tentar de novo",
+      "looking": "Procurando uma versão mais nova",
+      "newest": "Você tem a versão mais nova.",
+      "downloading": "Baixando a {version}",
+      "ready": "O Save State {version} está pronto.",
+      "failed": "Não deu para procurar atualizações. Confira a conexão com a internet e tente de novo.",
+      "old": "Esta versão se atualiza ao abrir: saia do Save State pela bandeja e abra de novo."
     },
     "startWithWindows": {
       "title": "Abrir com o Windows",
@@ -443,14 +479,16 @@
   },
   "AppUpdate": {
     "button": "Atualizar",
+    "restartingSoon": "Reinicia em breve",
     "title": "O Save State {version} está pronto",
-    "body": "O Save State fecha e abre de novo, atualizado, em alguns segundos. As horas que ele está contando ficam guardadas.",
+    "body": "Ao reiniciar, o Save State fecha e abre de novo, atualizado, em alguns segundos. As horas que ele está contando ficam guardadas.",
     "downloads": "Os downloads em andamento pausam: retome-os em Downloads.",
-    "busy": "O Save State está fazendo backup dos saves de um jogo. Tente de novo em instantes.",
-    "failed": "Não deu para atualizar agora. O Save State atualiza na próxima vez que abrir.",
+    "waiting": "O Save State está fazendo backup dos saves de um jogo. Ele reinicia assim que terminar.",
+    "failed": "Não deu para atualizar. Tente de novo em instantes.",
     "later": "Depois",
     "restart": "Reiniciar e atualizar",
-    "restarting": "Reiniciando…"
+    "restarting": "Reiniciando…",
+    "again": "Tentar de novo"
   },
   "PlaceTrouble": {
     "signed-out": {

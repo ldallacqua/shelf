@@ -1,0 +1,128 @@
+name: Desktop upgrade
+
+# Installs the app as people have it, under its former name (Shelf, until 0.19.0) and under its
+# own, brings this branch's installer to it, and checks that one app is left with everything the
+# person had (ADR 011; desktop/installer/upgrade-check.ps1). Runs when the installer changes, and
+# by hand; apart from the gate, since it builds the app twice and most changes can't affect it.
+#
+# No job needs a secret: the update the installed app takes is signed with a key made here for it.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - desktop/installer/**
+      - desktop/tauri.conf.json
+      - desktop/src/autostart.rs
+      - desktop/src/quit.rs
+      - desktop/src/updates.rs
+      - .github/workflows/desktop-upgrade.yml
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-upgrade-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      # Faster to build; what is checked here is the same.
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
+      CARGO_TARGET_DIR: ${{ github.workspace }}\desktop\target
+      BUNDLES: desktop\target\release\bundle\nsis
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            desktop
+            desktop/installer/plugin
+          shared-key: desktop-upgrade
+      - name: This branch's installer, as a version newer than any
+        run: |
+          # The installer's window is a plugin of NSIS's, which is a 32-bit program.
+          rustup target add i686-pc-windows-msvc
+          New-Item -ItemType Directory files | Out-Null
+          '{ "version": "0.99.0" }' | Set-Content "$env:RUNNER_TEMP\new.json"
+          Push-Location desktop
+          node ..\node_modules\@tauri-apps\cli\tauri.js build --config "$env:RUNNER_TEMP\new.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          Copy-Item "$env:BUNDLES\Save State_0.99.0_x64-setup.exe" files\new.exe
+      - name: 0.19.0, reading its updates from the computer it is on
+        run: |
+          $tauri = "$PWD\node_modules\@tauri-apps\cli\tauri.js"
+          node $tauri signer generate --ci -p made-here -w "$env:RUNNER_TEMP\key" | Out-Null
+          git fetch --depth 1 origin tag desktop-v0.19.0
+          git worktree add "$env:RUNNER_TEMP\old" desktop-v0.19.0
+          @{ plugins = @{ updater = @{
+            pubkey = (Get-Content -Raw "$env:RUNNER_TEMP\key.pub").Trim()
+            endpoints = @('http://127.0.0.1:8099/latest.json')
+            dangerousInsecureTransportProtocol = $true
+          } } } | ConvertTo-Json -Depth 5 | Set-Content "$env:RUNNER_TEMP\old.json"
+          Push-Location "$env:RUNNER_TEMP\old\desktop"
+          node $tauri build --config "$env:RUNNER_TEMP\old.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          Copy-Item "$env:BUNDLES\Shelf_0.19.0_x64-setup.exe" files\old-test.exe
+          node $tauri signer sign -f "$env:RUNNER_TEMP\key" -p made-here --app-version 0.99.0 files\new.exe | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          @{
+            version = '0.99.0'
+            platforms = @{ 'windows-x86_64' = @{
+              signature = (Get-Content -Raw files\new.exe.sig).Trim()
+              url = 'http://127.0.0.1:8099/new.exe'
+            } }
+          } | ConvertTo-Json -Depth 5 | Set-Content files\latest.json
+      - name: The installers people have
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          foreach ($version in '0.18.0', '0.19.0') {
+            gh release download "desktop-v$version" --pattern '*_x64-setup.exe' --dir files
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers
+          path: files
+          retention-days: 1
+
+  upgrade:
+    name: Upgrade · ${{ matrix.scenario }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario:
+          - updated-0.18.0
+          - updated-0.19.0-choices
+          - by-hand-0.19.0
+          - own-folder
+          - folder-called-shelf
+          - updates-itself
+          - first-install
+          - tries-again
+          - without-webview2
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: installers
+          path: files
+      - name: One app after, with everything the person had
+        shell: pwsh
+        run: desktop/installer/upgrade-check.ps1 -Scenario ${{ matrix.scenario }} -Files "$PWD\files"

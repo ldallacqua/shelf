@@ -17,7 +17,7 @@ import {
 import { Tip } from '@/ui/tooltip'
 import { cn } from '@/ui/cn'
 
-import { signOut, useAccount } from './account'
+import { afterSignOut, signOut, useAccount } from './account'
 
 /** The menu's button's place, as a ghost: plain, as `Ghost` would put its module in every page's script. */
 const GHOST = 'ghost size-10 flex-none rounded-control pointer-coarse:size-11'
@@ -87,7 +87,7 @@ export function AccountMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={async () => {
-            if (await signOut()) router.refresh()
+            if (await signOut()) afterSignOut(router)
           }}
         >
           <LogOutIcon aria-hidden="true" />

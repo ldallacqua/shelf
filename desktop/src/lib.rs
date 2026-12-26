@@ -14,6 +14,7 @@ mod maximized;
 mod navigation;
 mod pads;
 mod processes;
+mod quit;
 mod real_debrid;
 mod running;
 mod saves;
@@ -32,7 +33,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::ipc::{CapabilityBuilder, Channel};
+use tauri::ipc::CapabilityBuilder;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Manager, RunEvent, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
@@ -64,13 +65,6 @@ const FRAMELESS: &str = "window.__SHELF_WINDOW__ = 'frameless'";
 
 /// How long Shelf has to answer before the app says it cannot be reached.
 const REACH_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// How long the splash waits to learn whether there is an update, before it
-/// opens Shelf without one (ADR 005, section 9).
-const UPDATE_CHECK: Duration = Duration::from_secs(5);
-
-/// How long an update may take to download, at most.
-const UPDATE_DOWNLOAD: Duration = Duration::from_secs(120);
 
 /// How long the main window waits for Shelf's page before it is shown anyway.
 const SHOW_AT_MOST: Duration = Duration::from_secs(15);
@@ -188,90 +182,58 @@ fn desktop_info(app: AppHandle, device: State<'_, device::Device>) -> DesktopInf
     }
 }
 
-/// What the splash is told as the app starts.
-#[derive(Clone, Serialize)]
-#[serde(tag = "step", rename_all = "lowercase")]
-enum Step {
-    Checking,
-    /// Bytes of the update so far, and of all of it when GitHub says.
-    Downloading {
-        done: u64,
-        total: Option<u64>,
-    },
-    Installing,
-    Opening,
-}
-
-/// Asked by the splash, first thing at every start (ADR 005, section 9): an
-/// update, if there is one, is downloaded and installed, and the installer
-/// starts the new version; otherwise Shelf opens in the main window, which
-/// closes the splash once Shelf is there. `unreachable` when Shelf does not
-/// answer, and the splash says so.
+/// Asked by the splash, first thing at every start: Shelf opens in the main
+/// window, which closes the splash once Shelf is there. `unreachable` when
+/// Shelf does not answer, and the splash says so. Nothing is updated here:
+/// that waits for the owner's word, in Shelf's header (ADR 005, section 9).
 #[tauri::command]
-async fn start(
-    app: AppHandle,
-    shelf: State<'_, Shelf>,
-    on_step: Channel<Step>,
-) -> Result<(), String> {
-    // A development build has no releases to compare itself with.
-    if cfg!(not(debug_assertions)) {
-        update(&app, &on_step).await;
-    }
-    let _ = on_step.send(Step::Opening);
+async fn start(app: AppHandle, shelf: State<'_, Shelf>) -> Result<(), String> {
     let url = shelf.0.clone();
+    let page = opens_at(&url, signed_in(&app, &url));
     let answered = tauri::async_runtime::spawn_blocking({
         let url = url.clone();
         move || reachable(&url)
     })
     .await
     .unwrap_or(false);
-    if !answered {
-        return Err("unreachable".into());
+    let opened = if answered {
+        open_main(&app, url, page).map_err(|error| error.to_string())
+    } else {
+        Err("unreachable".into())
+    };
+    // Unseen until now, when the installer opened the app: it has something to say.
+    if opened.is_err()
+        && let Some(splash) = app.get_webview_window("splash")
+    {
+        let _ = splash.show();
+        let _ = splash.set_focus();
     }
-    open_main(&app, url).map_err(|error| error.to_string())
+    opened
 }
 
-/// Looks for a newer version on GitHub, and installs it: on Windows the
-/// installer then ends this app and starts the new one, so returning means
-/// there was none, or it could not be had, and Shelf opens as it is.
-async fn update(app: &AppHandle, steps: &Channel<Step>) {
-    use tauri_plugin_updater::UpdaterExt;
+/// The cookie the site sets beside a sign-in: that someone is signed in here, never who.
+const SIGNED_IN: &str = "shelf_signed_in";
 
-    let _ = steps.send(Step::Checking);
-    let Ok(updater) = app.updater_builder().timeout(UPDATE_DOWNLOAD).build() else {
-        return;
-    };
-    let update = match tokio::time::timeout(UPDATE_CHECK, updater.check()).await {
-        Ok(Ok(Some(update))) => update,
-        Ok(Ok(None)) => return,
-        Ok(Err(error)) => {
-            eprintln!("could not look for an update: {error}");
-            return;
-        }
-        Err(_) => {
-            eprintln!("GitHub did not say in time whether there is an update");
-            return;
-        }
-    };
-    let mut done = 0u64;
-    let installed = update
-        .download_and_install(
-            |chunk, total| {
-                done += chunk as u64;
-                let _ = steps.send(Step::Downloading { done, total });
-            },
-            || {
-                let _ = steps.send(Step::Installing);
-            },
-        )
-        .await;
-    if let Err(error) = installed {
-        eprintln!("could not install the update: {error}");
+/// Whether someone is signed in, from the web view the windows share; `None` when it can't say.
+/// Only from an async command: asked on the thread that serves the web view, it never answers.
+fn signed_in(app: &AppHandle, shelf: &Url) -> Option<bool> {
+    let splash = app.get_webview_window("splash")?;
+    let cookies = splash.cookies_for_url(shelf.clone()).ok()?;
+    Some(cookies.iter().any(|cookie| cookie.name() == SIGNED_IN && cookie.value() == "1"))
+}
+
+/// The page the main window opens on: the welcome for someone not signed in, and the site's own
+/// first page for everyone else, or when there is no telling.
+fn opens_at(shelf: &Url, signed_in: Option<bool>) -> Url {
+    match signed_in {
+        Some(false) => shelf.join("/welcome").unwrap_or_else(|_| shelf.clone()),
+        _ => shelf.clone(),
     }
 }
 
-/// The splash, which asks `start`, which opens Shelf when it is time.
-fn open_splash(app: &AppHandle, shelf: Url) -> tauri::Result<()> {
+/// The splash, which asks `start`, which opens Shelf when it is time. Not `seen`, it does so behind
+/// the installer's window, and shows itself only if Shelf can't be reached, or takes too long.
+fn open_splash(app: &AppHandle, shelf: Url, seen: bool) -> tauri::Result<()> {
     let own = own_addresses(&shelf);
     let mut splash = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("index.html".into()))
         .title("Save State")
@@ -279,12 +241,20 @@ fn open_splash(app: &AppHandle, shelf: Url) -> tauri::Result<()> {
         .resizable(false)
         .maximizable(false)
         .decorations(false)
+        .visible(seen)
         .center()
         .on_navigation(move |url| navigation::decide(url, &own) == Decision::Stay);
     if let Some(dir) = data_dir() {
         splash = splash.data_directory(dir);
     }
-    splash.build()?;
+    let splash = splash.build()?;
+    if !seen {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(SHOW_AT_MOST).await;
+            // Closed by now, once Shelf is there: then there is nothing to show.
+            let _ = splash.show();
+        });
+    }
     Ok(())
 }
 
@@ -303,14 +273,14 @@ pub(crate) fn show_shelf(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let shelf = app.state::<Shelf>().0.clone();
-        if let Err(error) = open_splash(&app, shelf) {
+        if let Err(error) = open_splash(&app, shelf, true) {
             eprintln!("could not open Save State: {error}");
         }
     });
 }
 
-/// The main window, on Shelf, unseen until its page is there.
-fn open_main(app: &AppHandle, shelf: Url) -> tauri::Result<()> {
+/// The main window, on `page` of Shelf, unseen until it is there.
+fn open_main(app: &AppHandle, shelf: Url, page: Url) -> tauri::Result<()> {
     if let Some(main) = app.get_webview_window("main") {
         reveal(&main);
         return Ok(());
@@ -318,7 +288,7 @@ fn open_main(app: &AppHandle, shelf: Url) -> tauri::Result<()> {
     let navigating = app.clone();
     let opening = app.clone();
     let rules = own_addresses(&shelf);
-    let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(shelf))
+    let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(page))
         .title("Save State")
         .inner_size(1280.0, 800.0)
         .min_inner_size(960.0, 600.0)
@@ -375,7 +345,7 @@ pub fn run() {
     // installed app, when it is open.
     #[cfg(not(debug_assertions))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
-        if !args.iter().any(|arg| arg == autostart::BACKGROUND) {
+        if !autostart::in_the_tray(&args) {
             show_shelf(app);
         }
     }));
@@ -463,6 +433,8 @@ pub fn run() {
             commands::sign_out_save_cloud,
             commands::update_ready,
             commands::install_update,
+            commands::updates_now,
+            commands::look_for_updates,
         ])
         .setup(|app| {
             let shelf = shelf_url();
@@ -533,6 +505,8 @@ pub fn run() {
                     .permission("allow-sign-out-save-cloud")
                     .permission("allow-update-ready")
                     .permission("allow-install-update")
+                    .permission("allow-updates-now")
+                    .permission("allow-look-for-updates")
                     // The window's own controls, in Shelf's header: this window only.
                     .permission("core:window:allow-minimize")
                     .permission("core:window:allow-toggle-maximize")
@@ -607,10 +581,11 @@ pub fn run() {
             app.manage(device);
             // Closed to the tray it may run for days: an update found meanwhile waits for the owner's word.
             app.manage(updates::Updates::default());
-            updates::watch(app.handle());
 
             autostart::first_start(&folder);
             tray::add(app.handle())?;
+            updates::watch(app.handle());
+            quit::listen(app.handle());
             // No script can press the tray's Quit either: `pnpm desktop:check` has the app quit the
             // same way once the file it names appears, to see what the page kept survive it.
             #[cfg(debug_assertions)]
@@ -625,10 +600,12 @@ pub fn run() {
             }
             watch::start(app.handle().clone());
 
-            // Started by Windows it stays in the tray, counting. Otherwise, the splash first.
-            let background = std::env::args().any(|arg| arg == autostart::BACKGROUND);
-            if !background {
-                open_splash(app.handle(), shelf)?;
+            // Started by Windows it stays in the tray, counting. Otherwise, the splash first, unseen
+            // when the installer's window is still there.
+            let args: Vec<String> = std::env::args().collect();
+            if !autostart::in_the_tray(&args) {
+                let installed = args.iter().any(|arg| arg == autostart::INSTALLED);
+                open_splash(app.handle(), shelf, !installed)?;
             }
             Ok(())
         })
@@ -663,6 +640,15 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn someone_not_signed_in_starts_at_the_welcome() {
+        let shelf = Url::parse(PRODUCTION).unwrap();
+        assert_eq!(opens_at(&shelf, Some(false)).as_str(), "https://savestate.gg/welcome");
+        assert_eq!(opens_at(&shelf, Some(true)), shelf);
+        // No telling: the site itself, which sends whoever is not signed in on to the welcome.
+        assert_eq!(opens_at(&shelf, None), shelf);
+    }
 
     #[test]
     fn production_owns_both_domain_addresses_and_its_former_one() {

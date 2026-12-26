@@ -1,0 +1,5 @@
+# The installer runs on computers with nothing installed yet, Microsoft's C++ library included: the
+# plugin carries what it uses of it. Read only when cargo runs in this folder, as the installer's
+# build does.
+[target.i686-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

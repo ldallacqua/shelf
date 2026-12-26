@@ -26,7 +26,7 @@ use crate::source_window::{self, ReadingAll, SourceWindow};
 use crate::sources::{self, Arrived, Reading, Source, Sources, Waited};
 use crate::steam;
 use crate::tracker::{Session, Tracker};
-use crate::updates::{ReadyView, Updates};
+use crate::updates::{self, ReadyView, Updates, UpdatesView};
 
 /// Why a command did nothing, in a word a page has a sentence for.
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -1669,6 +1669,22 @@ pub fn set_save_caps(
 #[tauri::command]
 pub fn update_ready(updates: State<'_, Updates>) -> Option<ReadyView> {
     updates.ready()
+}
+
+/// This version, when a newer one was last looked for and where that stands, for Settings.
+#[tauri::command]
+pub fn updates_now(app: AppHandle, updates: State<'_, Updates>) -> UpdatesView {
+    updates.view(&app.package_info().version.to_string())
+}
+
+/// Looks for a newer version now, and downloads it: the page is told how it goes as it happens
+/// (`updates::CHANGED`), and at the end what was found. `failed` when it could not find out.
+#[tauri::command]
+pub async fn look_for_updates(app: AppHandle) -> Result<UpdatesView, Refusal> {
+    if !updates::look_now(&app).await {
+        return Err(Refusal::Failed);
+    }
+    Ok(updates_now(app.clone(), app.state()))
 }
 
 /// Ends the app, installs what is waiting and opens Shelf again: returning means it could not. `busy`

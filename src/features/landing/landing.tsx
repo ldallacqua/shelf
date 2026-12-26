@@ -1,5 +1,7 @@
 import { useTranslations } from 'next-intl'
 
+import { WelcomeInstead } from '@/features/desktop/welcome-instead'
+
 import { AddDemo } from './add-demo'
 import { AskDemo } from './ask-demo'
 import { Assistant } from './assistant'
@@ -103,6 +105,7 @@ export function Landing() {
 
   return (
     <div id="landing">
+      <WelcomeInstead />
       <Reveals root="landing" />
       <Hero games={hero.filter((game) => game !== undefined)} />
       <Overview />

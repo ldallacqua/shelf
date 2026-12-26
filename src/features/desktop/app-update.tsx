@@ -2,64 +2,93 @@
 
 import { ArrowDownCircleIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 
+import { useAccount } from '@/features/owner/account'
 import { Button } from '@/ui/button'
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/ui/popover'
 
 import { AppWords } from './app-words'
-import { refusalOf } from './tauri'
-import { downloads } from './sources'
-import { updates, type Ready } from './updates'
+import { RestartButton } from './restart-button'
+import {
+  callOffRestart,
+  downloadsMoving,
+  restartAndUpdate,
+  updateFailed,
+  updates,
+  UPDATE_FAILED_EVENT,
+  UPDATES_EVENT,
+  useInstalling,
+  type Installing,
+  type Ready,
+} from './updates'
 
-/** How often the header asks whether an update is waiting: the app itself looks far less often. */
+/** How often the header asks whether an update is waiting, in case it missed the app's word. */
 const LOOK_EVERY = 60 * 1000
-
-/** Where a restart stands: not asked, under way, or refused because saves are being written, or failed. */
-export type Installing = 'no' | 'yes' | 'busy' | 'failed'
 
 /** The button and what it opens, drawn from what it is given. */
 export function AppUpdateView({
   ready,
   downloading,
   installing,
+  quiet = false,
+  open,
+  onOpenChange,
   onInstall,
+  onLater,
 }: {
   ready: Ready
   /** Whether a download or an extraction is under way, which the restart pauses. */
   downloading: boolean
   installing: Installing
+  /** Beside a page's own main action, which stays the one that stands out: signed out. */
+  quiet?: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   onInstall: () => void
+  onLater: () => void
 }) {
   const t = useTranslations('AppUpdate')
+  const title = useId()
+  // Closed by Escape, the panel no longer says that the app is about to close: the button does.
+  const soon = installing === 'yes' || installing === 'waiting'
   return (
-    <Popover>
+    <Popover {...(open === undefined ? {} : { open })} {...(onOpenChange ? { onOpenChange } : {})}>
       <PopoverTrigger asChild>
-        <Button variant="primary" size="sm" className="mx-1 self-center">
+        <Button
+          variant={quiet ? 'secondary' : 'primary'}
+          size="sm"
+          data-asks={soon ? 'soon' : ''}
+          className="mx-1 self-center"
+        >
           <ArrowDownCircleIcon aria-hidden="true" />
-          {t('button')}
+          {t(soon ? 'restartingSoon' : 'button')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="grid w-80 gap-3">
+      <PopoverContent align="end" aria-labelledby={title} className="grid w-80 gap-3">
         <div className="grid gap-1">
-          <p className="font-medium">{t('title', { version: ready.version })}</p>
+          <p id={title} className="font-medium">
+            {t('title', { version: ready.version })}
+          </p>
           <p className="text-sm text-pretty text-muted">{t('body')}</p>
           {downloading ? <p className="text-sm text-pretty text-muted">{t('downloads')}</p> : null}
-          {installing === 'busy' || installing === 'failed' ? (
+          {/* There before it has words: one that comes with them is not read out. */}
+          <p role="status" className="text-sm text-pretty empty:-mt-1">
+            {installing === 'waiting' ? t('waiting') : null}
+          </p>
+          {installing === 'failed' ? (
             <p role="alert" className="text-sm text-pretty">
-              {t(installing)}
+              {t('failed')}
             </p>
           ) : null}
         </div>
         <div className="flex justify-end gap-2">
           <PopoverClose asChild>
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={onLater}>
               {t('later')}
             </Button>
           </PopoverClose>
-          <Button variant="primary" size="sm" disabled={installing === 'yes'} onClick={onInstall}>
-            {installing === 'yes' ? t('restarting') : t('restart')}
-          </Button>
+          <RestartButton installing={installing} onInstall={onInstall} />
         </div>
       </PopoverContent>
     </Popover>
@@ -69,23 +98,16 @@ export function AppUpdateView({
 function Asking() {
   const [ready, setReady] = useState<Ready | null>(null)
   const [downloading, setDownloading] = useState(false)
-  const [installing, setInstalling] = useState<Installing>('no')
+  const [open, setOpen] = useState(false)
+  const installing = useInstalling()
+  const signedOut = useAccount().status === 'visitor'
 
   const look = useCallback(async () => {
     if (document.hidden) return
     const found = await updates.ready()
     setReady(found)
     if (found) {
-      setDownloading(
-        (await downloads.list()).some(
-          (each) =>
-            each.state === 'downloading' ||
-            each.state === 'queued' ||
-            each.state === 'remote' ||
-            each.extraction?.state === 'waiting' ||
-            each.extraction?.state === 'working',
-        ),
-      )
+      setDownloading(await downloadsMoving())
     }
   }, [])
 
@@ -94,9 +116,19 @@ function Asking() {
     const quietly = () => void look().catch(() => undefined)
     quietly()
     const timer = setInterval(quietly, LOOK_EVERY)
+    // Asked from the tray, where nothing can say why it did not go in.
+    const failed = () => {
+      updateFailed()
+      // Settings' own Updates says it already, and twice is once too many to hear.
+      if (!location.pathname.endsWith('/settings/app')) setOpen(true)
+    }
+    window.addEventListener(UPDATES_EVENT, quietly)
+    window.addEventListener(UPDATE_FAILED_EVENT, failed)
     document.addEventListener('visibilitychange', quietly)
     return () => {
       clearInterval(timer)
+      window.removeEventListener(UPDATES_EVENT, quietly)
+      window.removeEventListener(UPDATE_FAILED_EVENT, failed)
       document.removeEventListener('visibilitychange', quietly)
     }
   }, [look])
@@ -107,14 +139,11 @@ function Asking() {
       ready={ready}
       downloading={downloading}
       installing={installing}
-      onInstall={() => {
-        setInstalling('yes')
-        // The app ends as the installer starts: coming back means it could not.
-        updates.install().then(
-          () => setInstalling('failed'),
-          (error: unknown) => setInstalling(refusalOf(error) === 'busy' ? 'busy' : 'failed'),
-        )
-      }}
+      quiet={signedOut}
+      open={open}
+      onOpenChange={setOpen}
+      onInstall={restartAndUpdate}
+      onLater={callOffRestart}
     />
   )
 }

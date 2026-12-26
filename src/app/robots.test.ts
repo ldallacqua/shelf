@@ -55,7 +55,12 @@ describe('robots.txt', () => {
   })
 
   it('keeps the API, the account and the consent page private', () => {
-    for (const address of ['/api/v1/u/lucas/library', '/en/account', '/pt-BR/consent']) {
+    for (const address of [
+      '/api/v1/u/lucas/library',
+      '/en/account',
+      '/pt-BR/consent',
+      '/en/welcome',
+    ]) {
       expect(mayCrawl(address), address).toBe(false)
     }
   })

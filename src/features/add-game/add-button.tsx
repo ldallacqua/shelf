@@ -75,7 +75,9 @@ function AddToShelf({ actions }: { actions: AddActions }) {
         onClick={openAddGame}
       >
         <PlusIcon aria-hidden="true" />
-        <span className="max-lg:sr-only">{t('addButton')}</span>
+        <span data-yields="" className="max-lg:sr-only">
+          {t('addButton')}
+        </span>
       </Button>
       {AddGame ? <AddGame open={open} onOpenChange={setOpen} actions={actions} /> : null}
     </>

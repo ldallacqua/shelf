@@ -182,6 +182,46 @@ const settingsPages = [
   'saves',
 ]
 
+/** Presses the restart, which the faked app says has to wait for a game's saves. */
+const restart = async (page: Page) => {
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^(Restart and update|Reiniciar e atualizar)$/ })
+    .click()
+}
+
+/** An update as Settings and the header show it in the app, whose answers are made up here. */
+const ON_THIS = { version: '0.20.0', checkedAt: Date.now() - 12 * 60_000 }
+const WAITING_UPDATE = {
+  updates_now: { ...ON_THIS, state: 'ready', newer: '0.21.0' },
+  update_ready: { version: '0.21.0' },
+  downloads_now: [],
+}
+const updateScenes: Scene[] = [
+  { name: 'rest', answers: { updates_now: { ...ON_THIS, state: 'rest' }, update_ready: null } },
+  {
+    name: 'downloading',
+    answers: {
+      updates_now: { ...ON_THIS, state: 'downloading', newer: '0.21.0', percent: 42 },
+      update_ready: null,
+    },
+  },
+  { name: 'ready', answers: WAITING_UPDATE },
+  {
+    name: 'panel',
+    answers: WAITING_UPDATE,
+    act: async (page) => {
+      await page
+        .getByRole('banner')
+        .getByRole('button', { name: /^(Update|Atualizar)$/ })
+        .click()
+      await page.getByRole('dialog').waitFor()
+    },
+  },
+  { name: 'waiting', answers: WAITING_UPDATE, act: restart },
+  { name: 'failed', answers: { ...WAITING_UPDATE, install_update: null }, act: restart },
+]
+
 /** A source the faked app reads for ever, past the moment the page says it is slow. */
 const MADE_UP_SOURCE = {
   id: 'one',
@@ -491,6 +531,8 @@ const screens: Screen[] = [
   { name: 'shelf', path: `${SHELF}/shelves/short-ones` },
   { name: 'trophies', path: `${SHELF}/trophies` },
   { name: 'downloads', path: '/downloads' },
+  { name: 'welcome', path: '/welcome', app: true },
+  { name: 'updates', path: '/settings/app', who: 'owner', app: true, scenes: updateScenes },
   {
     name: 'sources',
     path: '/settings/download-sources',

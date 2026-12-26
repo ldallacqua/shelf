@@ -29,6 +29,7 @@ export default function robots(): MetadataRoute.Robots {
         '/*/account',
         '/*/consent',
         '/*/downloads',
+        '/*/welcome',
         // Wherever the parameter stands in the query: first, or after another.
         ...VIEW_PARAMETERS.flatMap((name) => [`/*?${name}=`, `/*&${name}=`]),
       ],

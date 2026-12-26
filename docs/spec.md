@@ -93,6 +93,7 @@ language the browser asks for.
 | `/en/settings/download-sources` | In Save State for Windows alone: download sources (7.10) |
 | `/en/settings/download-services` | In Save State for Windows alone: Real-Debrid, one card per service (7.10) |
 | `/en/downloads` | In Save State for Windows alone: what is being downloaded on this computer (7.10). A browser goes home |
+| `/en/welcome` | In Save State for Windows alone, signed out: where it opens (7.7). A browser goes home |
 | `/en/account/start` | Setting a new shelf up, where signing up leads: the platforms to bring games in from, and the way to placing them ([section 4.6](#46-setting-a-new-shelf-up)) |
 | `/en/account/unsorted` | One's unsorted games, to rate and give a status, one at a time or many at once, or to archive or remove; Organize's first tab ([section 4.5](#45-placing-what-a-sync-brought-in)) |
 | `/en/account/hours` | The games whose stores report far past IGDB's time, to take idle time out of; Organize's second tab ([section 4.7](#47-hours-a-store-counted)) |
@@ -1879,7 +1880,7 @@ it for one game.
 
 **Built in the steps of [the desktop guide](desktop.md#4-the-steps) on 25 Oct 2026: Play on
 Steam in a browser, the app, Play in it, the window's own title bar, Ready to play, updates
-and the installer in one step. Hours not yet.** The owner
+and the installer in one step; hours after them.** The owner
 asked on 25 Oct 2026: "quero converter esse projeto não somente em um browser mas tbm em um
 projeto que vai rodar no meu computar para eu executar meus jogos direito dele, tipo o hydra
 sabe. [...] Eu vou poder apontar o caminho no meu pc do game local e ele vai rodar o game, se o
@@ -1934,15 +1935,33 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
   only games ready to play" does: a file chosen and still there, or a Steam app installed here.
   It is this computer's choice and stays until pressed again. Counts, filters and sorting work
   on what it leaves; with nothing ready, the shelf says so and offers to show every game.
-- **Installing** asks nothing: a small window with Save State's mark shows while it installs, then
-  Save State opens.
-- **Updates come by themselves.** Each time the app starts, a small window looks for a newer
-  version; it downloads and installs one, saying how far it is, then opens Save State.
+- **Installing** is one window with one button (25 Dec 2026, the owner: "queria um instalador muito bonito
+  estilo o Hydra 5.0"): a shelf of games in the dark, whose light runs along it as the install goes. **Install**
+  (Instalar) names the folder, which a quiet link changes; then Save State opens in the window's place. Over an older
+  version it offers **Update** (Atualizar), over the same one **Open Save State** (Abrir o Save State) with
+  **Reinstall** (Reinstalar), and it never replaces a newer one. What fails is said in a sentence, with **Try
+  again** (Tentar de novo). An update shows the same window, already at work.
+- **The first start** (25 Dec 2026, a design pass on installing and starting). Signed out, the app opens on
+  its **welcome**, never on the landing page, which is about getting the app: the mark on its lit shelf,
+  "Welcome to Save State", **Create your shelf** (Crie sua estante) and **Sign in** (Entrar), a line
+  telling someone with a shelf on the site to sign in with the same account, and three cards on what only the app
+  does: Play, hours and saves, each with what it needs. It is one screen, with no steps: setting a shelf
+  up stays the one place for that, after signing up. It shows on every signed-out start and after signing
+  out in the app, and never to someone signed in or in a browser, which its address takes home. One exception: when the sign-in was ended elsewhere, the app
+  can't tell as it starts, so the landing page may show for the moment it takes the server to say so.
+- **Updates wait for me** (25 Dec 2026, the owner: "não deixa o update automático mais. Coloca um
+  botão"). The app looks for a newer version soon after it starts and every hour while it runs, and
+  downloads one without a word. Then the header shows **Update** (Atualizar): it names the version, with
+  **Restart and update** and **Later**. Nothing is installed until I say so, however often the app starts.
+  While a game's saves are being backed up it waits, saying so, and restarts by itself once they are; Later
+  calls that off. The tray's menu offers the same update, for when the page can't open, and **Updates**, first
+  on Settings' App page, says the version I have and when a newer one was last looked for, with **Check for
+  updates** (Procurar atualizações) to look now.
 - **The installer is public,** on this repository's releases.
-- **Hours,** built after Play: the time a game started from its file is open is added to its
-  PC copy, as a store's hours are, but paused once no key, mouse or controller has moved for
-  five minutes, so a game left running does not count as played (4.7). A game started through
-  Steam is counted by Steam and its sync, never twice.
+- **Hours,** built after Play: the time a game the app can start is open, however it was opened, is added
+  to its PC copy, as a store's hours are, but paused once no key, mouse or controller has moved for
+  five minutes, so a game left running does not count as played (4.7). For a game on Steam the larger of
+  the app's figure and Steam's shows, never the two added ([ADR 005, section 12](adr/005-desktop-app.md)).
 
 **Done when**
 
@@ -1958,8 +1977,15 @@ clicando setup setup, next, next. E sim aparecesse uma splashzinha."
   closes from the header.
 - Ready to play leaves exactly the games with a file that is still there or a Steam app
   installed, in every view, with counts to match.
-- The installer opens Save State without a click, and a newer release is installed at the next start
-  without one.
+- Signed out, the app opens on the welcome and the landing page never shows, but for the exception above;
+  signing out leads there.
+- One press in the installer opens Save State, with no splash between them, and a newer release shows Update in the header and is
+  installed only once I press it, there, in Settings or in the tray.
+
+The first start is based on: Overwolf's guidelines for a first start (a brief welcome, what the app gives shown
+first) and elementary's guide on first launch (no setup wizard). Playnite's first start, a wizard of Next, Next
+before the library, is what the owner had turned down for the installer, which has one screen and one
+button. The installer's look is based on Hydra 5.0's and on the owner's own app Sentinela's.
 
 ---
 
@@ -2826,4 +2852,4 @@ Made on 25 Oct 2026 for playing a game (7.7), with the owner's choice of Tauri:
 | 39 | Save State's header is the app's title bar | Windows' bar above the header, and the name twice |
 | 40 | Ready to play is this computer's choice, kept on it | A filter in the address, which means nothing on another computer |
 | 41 | Installers and updates are releases of this repository, made public by the owner | A public repository of installers only, the code staying private |
-| 42 | The app looks for an update as it starts, and installs it before opening Save State | Asking first, or updating while Save State is open |
+| 42 | The app looks for an update and downloads it, and installs it only from the button in its header, or from Settings or the tray (the owner, 25 Dec 2026, in place of installing one at every start) | Installing it as the app starts, or as it closes |

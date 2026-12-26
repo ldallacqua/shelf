@@ -1,7 +1,11 @@
-; Shelf for Windows' installer (ADR 005, section 10): Tauri's own NSIS template, as the Tauri
-; CLI 2.12.4 ships it (crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi), with
-; Shelf's changes marked "Shelf:". It asks nothing: it always runs as Tauri's passive mode does
-; (no pages, only the installing one), draws that page as the app's splash, and opens Shelf.
+; Save State for Windows' installer (ADR 005, section 10): Tauri's own NSIS template, as the
+; Tauri CLI 2.12.4 ships it (crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi), with
+; this app's changes marked "Shelf:", its name in the code. What the person sees is a window of
+; its own, drawn by the plugin beside this file (plugin/, called as `savestate::`), in which they
+; install, update, open or try again; the pages below are Tauri's, and show only the installing one,
+; as its passive mode does, on a computer where that window can't be made. Where the app is still
+; installed as Shelf, its name until 0.19.0,
+; it takes that install's place (ShelfFindFormer and ShelfRetireFormer, below; ADR 011).
 ; When the Tauri CLI is upgraded, start again from its template and make the same changes.
 Unicode true
 ManifestDPIAware true
@@ -81,6 +85,27 @@ Var UpdateMode
 Var NoShortcutMode
 Var WixMode
 Var OldMainBinaryName
+
+; Shelf: the name the app was installed under until 0.19.0, and where Windows keeps what starts
+; with it.
+!define SHELF_FORMER "Shelf"
+!define SHELF_FORMER_UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SHELF_FORMER}"
+!define SHELF_FORMER_MANUPRODUCTKEY "${MANUKEY}\${SHELF_FORMER}"
+!define SHELF_RUN "Software\Microsoft\Windows\CurrentVersion\Run"
+!define SHELF_RUN_APPROVED "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+; The folder of an install under that name, or nothing when there is none, and its program.
+Var ShelfFormerDir
+Var ShelfFormerBinary
+; The program installed now, under either name, or nothing; and its version.
+Var ShelfProgram
+Var ShelfVersion
+; 1 for an install nobody sees (`/S`); 1 when the plugin's window is there; and why the install
+; failed, as the window says it.
+Var ShelfQuiet
+Var ShelfWindow
+Var ShelfReason
+; How far the whole of it is when the files start, in percent.
+Var ShelfFrom
 
 Name "${PRODUCTNAME}"
 BrandingText "${COPYRIGHT}"
@@ -169,9 +194,6 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_LANGDLL_REGISTRY_ROOT "HKCU"
 !define MUI_LANGDLL_REGISTRY_KEY "${MANUPRODUCTKEY}"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "Installer Language"
-
-; Shelf: before the window is first shown, it is made the splash's frame (ShelfFrame, below).
-!define MUI_CUSTOMFUNCTION_GUIINIT ShelfFrame
 
 ; Installer pages, must be ordered as they appear
 ; 1. Welcome Page
@@ -433,9 +455,6 @@ Var AppStartMenuFolder
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
 ; 7. Installation page
-; Shelf: the one page there is, drawn as the app's splash (ShelfSplash, below).
-ShowInstDetails nevershow
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW ShelfSplash
 !insertmacro MUI_PAGE_INSTFILES
 
 ; 8. Finish page
@@ -515,9 +534,6 @@ LangString choowHowToInstall 0 ""
 {{/each}}
 !insertmacro MUI_RESERVEFILE_LANGDLL
 
-; Shelf: the splash's one line, in capitals as the app's splash writes it.
-LangString shelfInstalling ${LANG_ENGLISH} "INSTALLING SHELF"
-LangString shelfInstalling ${LANG_PORTUGUESEBR} "INSTALANDO O SHELF"
 {{#each language_files}}
   !include "{{this}}"
 {{/each}}
@@ -527,8 +543,8 @@ Function .onInit
   ${IfNot} ${Errors}
     StrCpy $PassiveMode 1
   ${EndIf}
-  ; Shelf: no questions, ever. Run by hand or by the updater, the installer is passive: every
-  ; page but the installing one is skipped, as Tauri's `/P` does.
+  ; Shelf: always passive. Every page but the installing one is skipped, as Tauri's `/P` does: what
+  ; there is to ask, the plugin's window asks (ShelfOpen, below).
   StrCpy $PassiveMode 1
 
   ${GetOptions} $CMDLINE "/NS" $NoShortcutMode
@@ -546,6 +562,9 @@ Function .onInit
   !endif
 
   !insertmacro SetContext
+
+  ; Shelf: is the app here under its former name?
+  Call ShelfFindFormer
 
   ${If} $INSTDIR == "${PLACEHOLDER_INSTALL_DIR}"
     ; Set default install location
@@ -566,6 +585,19 @@ Function .onInit
     !endif
 
     Call RestorePreviousInstallLocation
+
+    ; Shelf: the first install under the new name goes beside the former one's folder, as
+    ; `Save State`; a folder the person named themselves is kept.
+    ${If} $4 == ""
+    ${AndIf} $ShelfFormerDir != ""
+      ${GetFileName} "$ShelfFormerDir" $0
+      ${If} $0 == "${SHELF_FORMER}"
+        ${GetParent} "$ShelfFormerDir" $0
+        StrCpy $INSTDIR "$0\${PRODUCTNAME}"
+      ${Else}
+        StrCpy $INSTDIR $ShelfFormerDir
+      ${EndIf}
+    ${EndIf}
   ${EndIf}
 
 
@@ -604,9 +636,105 @@ Function .onInit
     ${EndIf}
   ${EndIf}
   !endif
+
+  ; Shelf: its window, unless nobody is to see this install.
+  StrCpy $ShelfReason "other"
+  StrCpy $ShelfWindow 0
+  ${If} ${Silent}
+    StrCpy $ShelfQuiet 1
+  ${Else}
+    StrCpy $ShelfQuiet 0
+    Call ShelfOpen
+  ${EndIf}
+FunctionEnd
+
+; Shelf: opens the window and waits for what the person chooses. The updater's installer
+; (`/P /UPDATE`) and one that tries again (`/AGAIN`) have had their answer, and start at once.
+Function ShelfOpen
+  Call ShelfFindInstalled
+  StrCpy $0 "ask"
+  ${GetOptions} $CMDLINE "/P" $1
+  ${IfNot} ${Errors}
+    StrCpy $0 "work"
+  ${EndIf}
+  ${GetOptions} $CMDLINE "/AGAIN" $1
+  ${IfNot} ${Errors}
+    StrCpy $0 "work"
+  ${EndIf}
+  ${If} $UpdateMode = 1
+    StrCpy $0 "work"
+  ${EndIf}
+  IntOp $1 ${ESTIMATEDSIZE} + 1024
+  savestate::Open $LANGUAGE "${VERSION}" "$ShelfVersion" "$ShelfProgram" "$INSTDIR" $0 $1
+  Pop $1
+  ${If} $1 != "ok"
+    Return
+  ${EndIf}
+  StrCpy $ShelfWindow 1
+  ; NSIS makes none of its own.
+  SetSilent silent
+  ${If} $0 == "work"
+    Return
+  ${EndIf}
+
+  savestate::Ask
+  Pop $0
+  Pop $1
+  ${If} $0 == "install"
+    StrCpy $INSTDIR $1
+  ${Else}
+    ${If} $0 == "open"
+      savestate::Step "opening" 70
+      StrCpy $0 $ShelfProgram
+      StrCpy $1 "--installed"
+      Call ShelfLaunch
+      ; Left unsaid, leaving from here counts as an error (2) to who started the installer.
+      SetErrorLevel 0
+    ${Else}
+      ; Called off by the person, as NSIS has it.
+      SetErrorLevel 1
+    ${EndIf}
+    Quit
+  ${EndIf}
+FunctionEnd
+
+; Shelf: what is installed now, under either name: its program and its version, or nothing.
+Function ShelfFindInstalled
+  StrCpy $ShelfProgram ""
+  ReadRegStr $ShelfVersion SHCTX "${UNINSTKEY}" "DisplayVersion"
+  ReadRegStr $0 SHCTX "${MANUPRODUCTKEY}" ""
+  ${If} $0 != ""
+    StrCpy $ShelfProgram "$0\${MAINBINARYNAME}.exe"
+  ${EndIf}
+  ${IfNot} ${FileExists} $ShelfProgram
+  ${AndIf} $ShelfFormerDir != ""
+    ReadRegStr $ShelfVersion SHCTX "${SHELF_FORMER_UNINSTKEY}" "DisplayVersion"
+    StrCpy $ShelfProgram "$ShelfFormerDir\$ShelfFormerBinary"
+  ${EndIf}
+  ; An entry whose program was deleted by hand is no install.
+  ${If} $ShelfProgram == ""
+  ${OrIfNot} ${FileExists} $ShelfProgram
+    StrCpy $ShelfProgram ""
+    StrCpy $ShelfVersion ""
+  ${EndIf}
+FunctionEnd
+
+; Shelf: opens the program $0 with the arguments $1, and the window, if there is one, goes once the
+; program's is there. Windows lets only the program in front put another in front.
+Function ShelfLaunch
+  System::Call 'user32::AllowSetForegroundWindow(i -1)'
+  nsis_tauri_utils::RunAsUser $0 $1
+  Pop $2
+  savestate::Launched $0
+FunctionEnd
+
+; Shelf: the window says why, and offers to try again.
+Function .onInstFailed
+  savestate::Failed $ShelfReason
 FunctionEnd
 
 Section WebView2
+  StrCpy $ShelfFrom 0
   ; Check if Webview2 is already installed and skip this section
   ${If} ${RunningX64}
     ReadRegStr $4 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
@@ -625,11 +753,15 @@ Section WebView2
       !if "${INSTALLWEBVIEW2MODE}" == "downloadBootstrapper"
         Delete "$TEMP\MicrosoftEdgeWebview2Setup.exe"
         DetailPrint "$(webview2Downloading)"
-        NSISdl::download "https://go.microsoft.com/fwlink/p/?LinkId=2124703" "$TEMP\MicrosoftEdgeWebview2Setup.exe"
+        ; Shelf: with how far it is in the window, over HTTPS all the way, and called off if closed.
+        savestate::Download "https://go.microsoft.com/fwlink/p/?LinkId=2124703" "$TEMP\MicrosoftEdgeWebview2Setup.exe" 0 35
         Pop $0
-        ${If} $0 == "success"
+        ${If} $0 == "ok"
           DetailPrint "$(webview2DownloadSuccess)"
+        ${ElseIf} $0 == "closed"
+          Quit
         ${Else}
+          StrCpy $ShelfReason "download"
           DetailPrint "$(webview2DownloadError)"
           Abort "$(webview2AbortError)"
         ${EndIf}
@@ -657,10 +789,18 @@ Section WebView2
 
       install_webview2:
         DetailPrint "$(installingWebview2)"
+        StrCpy $ShelfReason "webview"
+        savestate::Step "webview" 35
         ; $6 holds the path to the webview2 installer
-        ExecWait "$6 ${WEBVIEW2INSTALLERARGS} /install" $1
+        ClearErrors
+        ExecWait '"$6" ${WEBVIEW2INSTALLERARGS} /install' $1
+        ; Shelf: one that could not even start gives no code, which would read as 0.
+        ${If} ${Errors}
+          StrCpy $1 1
+        ${EndIf}
         ${If} $1 = 0
           DetailPrint "$(webview2InstallSuccess)"
+          StrCpy $ShelfFrom 60
         ${Else}
           DetailPrint "$(webview2InstallError)"
           Abort "$(webview2AbortError)"
@@ -699,29 +839,75 @@ Section WebView2
 SectionEnd
 
 Section Install
+  StrCpy $ShelfReason "files"
+  savestate::Step "files" $ShelfFrom
+  ; Shelf: this account may not be able to write beside the former folder: then it goes in it.
+  ${If} $ShelfFormerDir != ""
+    ClearErrors
+    CreateDirectory "$INSTDIR"
+    ${If} ${Errors}
+      StrCpy $INSTDIR $ShelfFormerDir
+    ${EndIf}
+  ${EndIf}
+
   SetOutPath $INSTDIR
 
   !ifmacrodef NSIS_HOOK_PREINSTALL
     !insertmacro NSIS_HOOK_PREINSTALL
   !endif
 
-  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  ; Shelf: the app is asked to close, and ends the backup of a save first, where Tauri's own would
+  ; end it at once. Nor may the former one be running, as its program is deleted below.
+  StrCpy $ShelfReason "open"
+  savestate::Quit "$INSTDIR\${MAINBINARYNAME}.exe"
+  Pop $0
+  ${If} $0 != "ok"
+    Abort
+  ${EndIf}
+  ${If} $ShelfFormerDir != ""
+    savestate::Quit "$ShelfFormerDir\$ShelfFormerBinary"
+    Pop $0
+    ${If} $0 != "ok"
+      Abort
+    ${EndIf}
+  ${EndIf}
+  StrCpy $ShelfReason "files"
 
-  ; Copy main executable
-  File "${MAINBINARYSRCPATH}"
+  ; Shelf: what the app had open (its web view above all) can hold its files for a moment after it
+  ; ends, so this tries for up to five seconds before it says it can't.
+  SetOverwrite try
+  ${For} $R5 1 20
+    ClearErrors
+    SetOutPath $INSTDIR
 
-  ; Copy resources
-  {{#each resources_dirs}}
-    CreateDirectory "$INSTDIR\\{{this}}"
-  {{/each}}
-  {{#each resources}}
-    File /a "/oname={{this.[1]}}" "{{no-escape @key}}"
-  {{/each}}
+    ; Copy main executable
+    File "${MAINBINARYSRCPATH}"
 
-  ; Copy external binaries
-  {{#each binaries}}
-    File /a "/oname={{this}}" "{{no-escape @key}}"
-  {{/each}}
+    ; Copy resources
+    {{#each resources_dirs}}
+      CreateDirectory "$INSTDIR\\{{this}}"
+    {{/each}}
+    {{#each resources}}
+      File /a "/oname={{this.[1]}}" "{{no-escape @key}}"
+    {{/each}}
+
+    ; Copy external binaries
+    {{#each binaries}}
+      File /a "/oname={{this}}" "{{no-escape @key}}"
+    {{/each}}
+
+    ${IfNot} ${Errors}
+      ${ExitFor}
+    ${EndIf}
+    Sleep 250
+  ${Next}
+  SetOverwrite on
+  ${If} $R5 > 20
+    Abort
+  ${EndIf}
+  IntOp $ShelfFrom $ShelfFrom / 6
+  IntOp $ShelfFrom $ShelfFrom + 60
+  savestate::Step "files" $ShelfFrom
 
   ; Create file associations
   {{#each file_associations as |association| ~}}
@@ -739,7 +925,11 @@ Section Install
   {{/each}}
 
   ; Create uninstaller
+  ClearErrors
   WriteUninstaller "$INSTDIR\uninstall.exe"
+  ${If} ${Errors}
+    Abort
+  ${EndIf}
 
   ; Save $INSTDIR in registry for future installations
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "" $INSTDIR
@@ -793,6 +983,9 @@ Section Install
     Call CreateOrUpdateDesktopShortcut
   ${EndIf}
 
+  ; Shelf: all of the new one is in place, so the former one goes.
+  Call ShelfRetireFormer
+
   !ifmacrodef NSIS_HOOK_POSTINSTALL
     !insertmacro NSIS_HOOK_POSTINSTALL
   !endif
@@ -804,15 +997,22 @@ Section Install
 SectionEnd
 
 Function .onInstSuccess
-  ; Shelf: the updater asks for Shelf to start again (`/R`, with its arguments); run by hand,
-  ; the installer opens Shelf too. Only a silent install without `/R` leaves it closed.
+  ; Shelf: the updater asks for the app to start again (`/R`, with its arguments); run by hand, the
+  ; installer opens it too. Only an install nobody sees, without `/R`, leaves it closed. The app
+  ; opens in the window's place (`--installed`), so it shows no splash after it.
+  savestate::Step "opening" 80
+  StrCpy $0 "$INSTDIR\${MAINBINARYNAME}.exe"
+  StrCpy $1 ""
   ${GetOptions} $CMDLINE "/R" $R0
   ${IfNot} ${Errors}
-    ${GetOptions} $CMDLINE "/ARGS" $R0
-    nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" "$R0"
-  ${ElseIfNot} ${Silent}
-    nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" ""
+    ${GetOptions} $CMDLINE "/ARGS" $1
+  ${ElseIf} $ShelfQuiet = 1
+    Return
   ${EndIf}
+  ${If} $ShelfQuiet = 0
+    StrCpy $1 "$1 --installed"
+  ${EndIf}
+  Call ShelfLaunch
 FunctionEnd
 
 Function un.onInit
@@ -1038,138 +1238,137 @@ Function CreateOrUpdateDesktopShortcut
   !insertmacro SetLnkAppUserModelId "$DESKTOP\${PRODUCTNAME}.lnk"
 FunctionEnd
 
-; Shelf: the installing window drawn as the app's splash (desktop/splash/): no frame, the splash's
-; size in the middle of the screen, Shelf's icon, a line and a bar, in the light or dark Windows
-; uses for apps. Sizes are the splash's, in pixels at 96 dots an inch, scaled to this screen.
-!define SHELF_W 320
-!define SHELF_H 360
-Var ShelfDpi
-Var ShelfDark
-Var ShelfAccent
-Var ShelfTrack
+; Shelf: the app was installed as "Shelf" until 0.19.0 (ADR 011). Its name is also its folder's,
+; its uninstall entry's, its shortcuts' and that of the value that starts it with Windows, so this
+; installer finds an install under the former name and takes its place: one app after, not two.
+; What the person has (their sign-in, the files chosen, the hours) is kept by the app's
+; identifier, which has not changed, and nothing here touches it.
 
-!macro ShelfScale VAR VALUE
-  IntOp ${VAR} ${VALUE} * $ShelfDpi
-  IntOp ${VAR} ${VAR} / 96
-!macroend
-
-; SetCtlColors takes its colors as written in the script, never from a variable (a variable
-; reads as black), so each theme's are written out.
-!macro ShelfColors HWND TEXT_DARK BACK_DARK TEXT_LIGHT BACK_LIGHT
-  ${If} $ShelfDark == 1
-    SetCtlColors ${HWND} ${TEXT_DARK} ${BACK_DARK}
-  ${Else}
-    SetCtlColors ${HWND} ${TEXT_LIGHT} ${BACK_LIGHT}
+; Whether the app is here under its former name: its folder in $ShelfFormerDir, or nothing.
+Function ShelfFindFormer
+  StrCpy $ShelfFormerDir ""
+  ; Another maker's Shelf is not this one.
+  ReadRegStr $0 SHCTX "${SHELF_FORMER_UNINSTKEY}" "Publisher"
+  ${If} $0 != "${MANUFACTURER}"
+    Return
   ${EndIf}
-!macroend
-
-!macro ShelfHide PARENT ID
-  GetDlgItem $0 ${PARENT} ${ID}
-  ShowWindow $0 ${SW_HIDE}
-!macroend
-
-; Before the window is first shown: its frame, its size, its colors, and none of the wizard.
-Function ShelfFrame
-  ; Windows' choice for apps: dark when it says so, light otherwise. The colors are the
-  ; splash's; the bar's are written as Windows writes colors, blue first.
-  ReadRegDWORD $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" "AppsUseLightTheme"
-  ${If} $0 == "0"
-    StrCpy $ShelfDark 1
-    StrCpy $ShelfAccent 0x00FF5C7C
-    StrCpy $ShelfTrack 0x00382B26
-  ${Else}
-    StrCpy $ShelfDark 0
-    StrCpy $ShelfAccent 0x00E03E5B
-    StrCpy $ShelfTrack 0x00D2C8C3
+  ReadRegStr $ShelfFormerBinary SHCTX "${SHELF_FORMER_UNINSTKEY}" "MainBinaryName"
+  ${If} $ShelfFormerBinary == ""
+    StrCpy $ShelfFormerBinary "shelf-desktop.exe"
   ${EndIf}
-
-  System::Call 'user32::GetDpiForWindow(p $HWNDPARENT) i .s'
-  Pop $ShelfDpi
-  ${If} $ShelfDpi < 96
-    StrCpy $ShelfDpi 96
+  ReadRegStr $ShelfFormerDir SHCTX "${SHELF_FORMER_MANUPRODUCTKEY}" ""
+  ${If} $ShelfFormerDir == ""
+    ; Written between quotes.
+    ReadRegStr $0 SHCTX "${SHELF_FORMER_UNINSTKEY}" "InstallLocation"
+    StrCpy $1 $0 1
+    ${If} $1 == "$\""
+      StrCpy $0 $0 -1 1
+    ${EndIf}
+    StrCpy $ShelfFormerDir $0
   ${EndIf}
-
-  ; A popup the splash's size, in the middle of the screen, as the app centers its own.
-  System::Call 'user32::SetWindowLongW(p $HWNDPARENT, i -16, i 0x86000000)'
-  !insertmacro ShelfScale $R0 ${SHELF_W}
-  !insertmacro ShelfScale $R1 ${SHELF_H}
-  System::Call 'user32::GetSystemMetrics(i 0) i .r2'
-  System::Call 'user32::GetSystemMetrics(i 1) i .r3'
-  IntOp $2 $2 - $R0
-  IntOp $2 $2 / 2
-  IntOp $3 $3 - $R1
-  IntOp $3 $3 / 2
-  System::Call 'user32::SetWindowPos(p $HWNDPARENT, p 0, i r2, i r3, i R0, i R1, i 0x0024)'
-  ; Rounded corners, on Windows 11, and no fading in: Windows would fade in the wizard's frame.
-  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 33, *i 2, i 4)'
-  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 3, *i 1, i 4)'
-  !insertmacro ShelfColors $HWNDPARENT 9AA1B2 0B0D12 4A5060 F2F4F8
-
-  ; Nothing of the wizard: its buttons, its header, its lines and its name at the bottom.
-  !insertmacro ShelfHide $HWNDPARENT 1
-  !insertmacro ShelfHide $HWNDPARENT 2
-  !insertmacro ShelfHide $HWNDPARENT 3
-  !insertmacro ShelfHide $HWNDPARENT 1028
-  !insertmacro ShelfHide $HWNDPARENT 1256
-  !insertmacro ShelfHide $HWNDPARENT 1034
-  !insertmacro ShelfHide $HWNDPARENT 1035
-  !insertmacro ShelfHide $HWNDPARENT 1036
-  !insertmacro ShelfHide $HWNDPARENT 1037
-  !insertmacro ShelfHide $HWNDPARENT 1038
-  !insertmacro ShelfHide $HWNDPARENT 1039
-  !insertmacro ShelfHide $HWNDPARENT 1045
 FunctionEnd
 
-; The installing page, the one shown: Shelf's icon, a line and the bar.
-Function ShelfSplash
-  !insertmacro ShelfScale $R0 ${SHELF_W}
-  !insertmacro ShelfScale $R1 ${SHELF_H}
+; A shortcut's target and the folder it starts in; the rest of it stays as the person has it.
+!macro ShelfRetarget SHORTCUT TARGET FOLDER
+  !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+  ${If} $0 P<> 0
+    ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+    ${If} $1 P<> 0
+      ${IPersistFile::Load} $1 '("${SHORTCUT}", ${STGM_READWRITE})'
+      ${IShellLink::SetPath} $0 '(w "${TARGET}")'
+      ${IShellLink::SetWorkingDirectory} $0 '(w "${FOLDER}")'
+      ${IPersistFile::Save} $1 '("${SHORTCUT}",1)'
+      ${IUnknown::Release} $1 ""
+    ${EndIf}
+    ${IUnknown::Release} $0 ""
+  ${EndIf}
+!macroend
 
-  ; The wizard's buttons, which a page shows again as it opens.
-  !insertmacro ShelfHide $HWNDPARENT 1
-  !insertmacro ShelfHide $HWNDPARENT 2
-  !insertmacro ShelfHide $HWNDPARENT 3
+; Every shortcut in the folder $R8 that opens the former program opens the new one. With $R6 = 1,
+; one still under the former name takes the new one, or goes when there is one already.
+Function ShelfMoveShortcuts
+  FindFirst $R9 $R7 "$R8\*.lnk"
+  ${DoWhile} $R7 != ""
+    !insertmacro IsShortcutTarget "$R8\$R7" "$ShelfFormerDir\$ShelfFormerBinary"
+    Pop $0
+    ${If} $0 = 1
+      ${If} $R6 = 1
+      ${AndIf} $R7 == "${SHELF_FORMER}.lnk"
+      ${AndIf} ${FileExists} "$R8\${PRODUCTNAME}.lnk"
+        Delete "$R8\$R7"
+      ${Else}
+        !insertmacro ShelfRetarget "$R8\$R7" "$INSTDIR\${MAINBINARYNAME}.exe" "$INSTDIR"
+        ${If} $R6 = 1
+        ${AndIf} $R7 == "${SHELF_FORMER}.lnk"
+          Rename "$R8\$R7" "$R8\${PRODUCTNAME}.lnk"
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+    FindNext $R9 $R7
+  ${Loop}
+  FindClose $R9
+FunctionEnd
 
-  ; The page fills the window; its own line (which names each file) and its details go.
-  FindWindow $9 "#32770" "" $HWNDPARENT
-  System::Call 'user32::SetWindowPos(p r9, p 0, i 0, i 0, i R0, i R1, i 4)'
-  !insertmacro ShelfColors $9 9AA1B2 0B0D12 4A5060 F2F4F8
-  !insertmacro ShelfHide $9 1006
-  !insertmacro ShelfHide $9 1016
-  !insertmacro ShelfHide $9 1027
+; Takes away the install under the former name, once the new one is whole.
+Function ShelfRetireFormer
+  ${If} $ShelfFormerDir == ""
+    Return
+  ${EndIf}
 
-  ; Shelf's icon, the installer's own, 96 pixels square.
-  !insertmacro ShelfScale $4 96
-  !insertmacro ShelfScale $5 112
-  !insertmacro ShelfScale $6 102
-  System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w "", i 0x50000203, i r5, i r6, i r4, i r4, p r9, p 0, p 0, p 0) p .r7'
-  System::Call 'kernel32::GetModuleHandleW(p 0) p .r8'
-  System::Call 'user32::LoadImageW(p r8, p 103, i 1, i r4, i r4, i 0) p .r8'
-  SendMessage $7 0x0170 $8 0
-  !insertmacro ShelfColors $7 9AA1B2 0B0D12 4A5060 F2F4F8
+  ; Its shortcuts. An update makes none (CreateOrUpdateStartMenuShortcut), so these are moved, not
+  ; made: one the person deleted stays deleted. A pin on the taskbar keeps its file's name, which
+  ; Windows knows it by.
+  StrCpy $R6 1
+  StrCpy $R8 "$SMPROGRAMS"
+  Call ShelfMoveShortcuts
+  StrCpy $R8 "$DESKTOP"
+  Call ShelfMoveShortcuts
+  StrCpy $R6 0
+  StrCpy $R8 "$APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+  Call ShelfMoveShortcuts
 
-  ; The line, under it.
-  !insertmacro ShelfScale $5 226
-  !insertmacro ShelfScale $6 18
-  System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w "$(shelfInstalling)", i 0x50000001, i 0, i r5, i R0, i r6, p r9, p 0, p 0, p 0) p .r7'
-  CreateFont $8 "Cascadia Mono" 8 400
-  SendMessage $7 ${WM_SETFONT} $8 1
-  !insertmacro ShelfColors $7 9AA1B2 0B0D12 4A5060 F2F4F8
+  ; Starting with Windows: on stays on and off stays off, whether it was turned off in the app
+  ; (which takes the value away) or in Windows' own list of startup apps (kept apart, beside it).
+  ReadRegStr $0 HKCU "${SHELF_RUN}" "${SHELF_FORMER}"
+  ${StrLoc} $1 $0 "$ShelfFormerDir\$ShelfFormerBinary" ">"
+  ${If} $1 != ""
+    WriteRegStr HKCU "${SHELF_RUN}" "${PRODUCTNAME}" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" --background"
+    DeleteRegValue HKCU "${SHELF_RUN}" "${SHELF_FORMER}"
+    System::Alloc 64
+    Pop $2
+    System::Call 'advapi32::RegGetValueW(p 0x80000001, w "${SHELF_RUN_APPROVED}", w "${SHELF_FORMER}", i 0x8, p 0, p r2, *i 64 r3) i .r0'
+    ${If} $0 = 0
+      System::Call 'advapi32::RegSetKeyValueW(p 0x80000001, w "${SHELF_RUN_APPROVED}", w "${PRODUCTNAME}", i 3, p r2, i r3) i .r0'
+      DeleteRegValue HKCU "${SHELF_RUN_APPROVED}" "${SHELF_FORMER}"
+    ${EndIf}
+    System::Free $2
+  ${EndIf}
 
-  ; NSIS's own bar, thin and in the accent, under the line.
-  GetDlgItem $7 $9 1004
-  System::Call 'uxtheme::SetWindowTheme(p r7, w " ", w " ")'
-  System::Call 'user32::GetWindowLongW(p r7, i -20) i .r0'
-  IntOp $0 $0 & 0xFFFDFDFF
-  System::Call 'user32::SetWindowLongW(p r7, i -20, i r0)'
-  System::Call 'user32::GetWindowLongW(p r7, i -16) i .r0'
-  IntOp $0 $0 & 0xFF7FFFFF
-  System::Call 'user32::SetWindowLongW(p r7, i -16, i r0)'
-  !insertmacro ShelfScale $5 80
-  !insertmacro ShelfScale $6 253
-  !insertmacro ShelfScale $4 160
-  !insertmacro ShelfScale $3 4
-  System::Call 'user32::SetWindowPos(p r7, p 0, i r5, i r6, i r4, i r3, i 0x0024)'
-  SendMessage $7 0x0409 0 $ShelfAccent
-  SendMessage $7 0x2001 0 $ShelfTrack
+  ; Its files, and its folder if nothing else is in it. What the app had open (its web view above
+  ; all) can hold them for a moment after it ends, so this tries for up to five seconds.
+  ${If} $ShelfFormerDir == $INSTDIR
+    ${If} $ShelfFormerBinary != "${MAINBINARYNAME}.exe"
+      Delete "$INSTDIR\$ShelfFormerBinary"
+    ${EndIf}
+  ${Else}
+    ${For} $R9 1 20
+      Delete "$ShelfFormerDir\$ShelfFormerBinary"
+      Delete "$ShelfFormerDir\uninstall.exe"
+      RMDir "$ShelfFormerDir"
+      ${IfNot} ${FileExists} "$ShelfFormerDir\$ShelfFormerBinary"
+        ${DirState} "$ShelfFormerDir" $0
+        ${If} $0 <> 0 ; Gone (-1), or something of the person's is in it (1).
+          ${ExitFor}
+        ${EndIf}
+      ${EndIf}
+      Sleep 250
+    ${Next}
+  ${EndIf}
+
+  ; Its entry among the installed apps, and where it was.
+  DeleteRegKey SHCTX "${SHELF_FORMER_UNINSTKEY}"
+  DeleteRegKey SHCTX "${SHELF_FORMER_MANUPRODUCTKEY}"
+
+  ; Explorer draws the shortcuts again.
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 FunctionEnd

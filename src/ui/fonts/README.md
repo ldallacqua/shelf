@@ -79,6 +79,18 @@ from the files the build already serves, with fontTools:
 The route reads them once per server instance, by path from the project's folder, which
 Next.js traces into the deployed function.
 
+## The desktop app's splash
+
+`desktop/splash/` is a page inside the app that can't reach the site, so its `fonts/` holds copies of the two
+Latin files Google Fonts serves the site at build time: Archivo, weight axis 100 to 900 (35 KB), and Martian
+Mono 500 (11 KB), as they come, with the license beside them.
+
+## The desktop installer's window
+
+`desktop/installer/fonts/` holds the same styles as TTF, which DirectWrite reads and WOFF2 is not: Archivo at
+400, 500 and 600, cut from its Latin file with `instancer` as `archivo-700.ttf` above; the title font; and
+Martian Mono 500. They are built into the plugin that draws the window, with the license beside them.
+
 ## License
 
 Archivo and Martian Mono are licensed under the SIL Open Font License 1.1, which allows modified versions to

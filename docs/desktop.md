@@ -19,15 +19,17 @@ steps it is built in.
 
 ## 1. Using it
 
-1. **Install it** from `Shelf_<version>_x64-setup.exe`, on
+1. **Install it** from `Save-State_<version>_x64-setup.exe` (`Shelf_…` until 0.19.0), on
    [this repository's latest release](https://github.com/ldallacqua/shelf/releases/latest).
    Windows warns the first time, since the installer is not signed (ADR 005): **More info**,
-   then **Run anyway**. Then it asks nothing: a small window shows while it installs, for this
-   Windows account only and without administrator, and Save State opens.
-   **It updates itself:** each time it starts, a small window looks for a newer version and
-   installs it before opening Save State. Left open, or in the tray, it also looks every hour: a
-   version it finds shows **Update** in Save State's header, and Restart and update installs it.
-2. **Sign in** as on the site. The app remembers it, as a browser does, for seven days after
+   then **Run anyway**. Then press **Install**: it installs for this
+   Windows account only and without administrator, in the folder it names unless you change it, and Save State opens.
+   **It updates when you say so:** soon after it starts, and every hour while it is open or in the
+   tray, it looks for a newer version. One it finds shows **Update** in Save State's header, and
+   Restart and update installs it; so do the tray's menu and Settings, whose App page also looks at
+   once, with **Check for updates**. An app of 0.19.0 or before installs one by itself as it starts.
+2. **Create your shelf or sign in,** from the welcome the app opens on, with the same account as on the site.
+   The app remembers it, as a browser does, for seven days after
    the last use.
 3. **On a game of your own,** under Mine:
    - a game the Steam sync brought in has **Play** at once, through Steam;
@@ -98,9 +100,10 @@ to forget the rest.
 | Command | Does |
 | --- | --- |
 | `pnpm desktop:dev` | The app against the local server, `http://localhost:3300`, rebuilt when its Rust changes. Start `pnpm serve:test` (or `pnpm dev`) first. |
-| `pnpm desktop:build` | The installer, a release build that opens production, `https://savestate.gg`: `desktop/target/release/bundle/nsis/Shelf_<version>_x64-setup.exe` |
-| `pnpm desktop:test` | The Rust side's tests (`cargo test`) |
+| `pnpm desktop:build` | The installer, with its window (which needs `rustup target add i686-pc-windows-msvc` once), a release build that opens production, `https://savestate.gg`: `desktop/target/release/bundle/nsis/Save State_<version>_x64-setup.exe` |
+| `pnpm desktop:test` | The Rust side's tests (`cargo test`), the app's and those of the installer's window |
 | `pnpm desktop:release` | From a clean `main` that is GitHub's: the installer for the version in `tauri.conf.json`, signed with the key in `.env.local`, and `latest.json`, published as the release `desktop-v{version}`, which every installed app finds at its next start ([step 6](#step-6-updates-and-the-installer-in-one-step)) |
+| `pnpm desktop:art` | The splash's picture, `desktop/splash/art/`: the lit mark (`src/ui/lit-mark.tsx`) photographed in Storybook, light and dark, at 1 to 3 times its size. Run it when the mark, the shelf or the default colors change |
 | `pnpm desktop:check` | The app against `pnpm serve:test`, driven through its web view's debugging port: signs in as the made-up owner and checks that the pages show what a browser shows ([section 5](#5-checking-it)) |
 
 The first build compiles Tauri and its dependencies, about five minutes; later ones take
@@ -123,10 +126,12 @@ desktop/
   Cargo.toml, build.rs   The Rust program, shelf-desktop
   tauri.conf.json        The app: name, identifier, window, installer
   capabilities/          What the local page may ask (Save State's origins get theirs in lib.rs)
-  splash/                The one local page, the splash: an update, then Save State, or "Save State can't
-                         be reached" with Try again
-  installer/             The installer's template: Tauri's, with its pages taken out
-                         and its one page drawn as the splash
+  splash/                The one local page, the splash: opening Save State, or "Save State can't
+                         be reached" with Try again. art/ is the mark on its lit shelf, by
+                         `pnpm desktop:art`; fonts/ the site's (src/ui/fonts/README.md)
+  installer/             The installer's template, Tauri's with our changes; its window, a plugin
+                         of NSIS's (plugin/, a crate of its own, and fonts/); and the check of
+                         an install and an upgrade (upgrade-check.ps1, run by GitHub only)
   icons/                 Made from src/app/icon.svg by `pnpm desktop:icons` (the Tauri CLI's `icon`
                          command; the 16px frame from icon-16.svg, drawn on whole pixels), Windows' only
   src/
@@ -141,6 +146,7 @@ desktop/
     extract.rs           Opening what arrived: zip, 7z, rar, every path checked before anything is written
     real_debrid.rs       Real-Debrid: its device sign-in, kept in Credential Manager, and its API
     launch.rs            Starting a file as Explorer does, or Steam
+    quit.rs              Quitting when an installer asks, once no saves are being written
     steam.rs             Steam's folders: which apps are installed, asked or all
     shortcut.rs          What a chosen .lnk or .url points at
     processes.rs         What Windows says is running, and asking it to close or ending it
@@ -371,16 +377,16 @@ the sample's 230 games, Bloodborne and two whose Steam apps this computer has in
 - [x] Tauri's updater (`tauri-plugin-updater`), reading
       `https://github.com/ldallacqua/shelf/releases/latest/download/latest.json`, installing in
       the installer's passive mode.
-- [x] The splash: a small window of the app's own, first at every start. It looks for an update
-      (a few seconds at most), downloads one showing how far, installs it and starts the new
-      version; then opens Save State in the main window, unseen until its page is there, and closes.
-      Save State not answering: it says so, with Try again and Close. A development build skips
-      the update.
+- [x] The splash: a small window of the app's own, first at every start. It opens Save State in the
+      main window, unseen until its page is there, and closes. Save State not answering: it says so,
+      with Try again and Close. (Until 0.19.0 it installed updates first.)
 - [x] The installer in one step: a template of our own (`desktop/installer/`), Tauri 2.12.4's
-      without its pages. One small window like the splash while it installs, then Save State opens;
-      an update runs the same.
-- [x] While it runs (9 Nov 2026): every hour, from half an hour after it starts, the app looks
-      and downloads; the header shows **Update**, whose Restart and update installs it
+      without its pages. Until 0.19.1 it was one small window like the splash.
+- [x] The installer's window (25 Dec 2026, the owner: "queria um instalador muito bonito estilo o Hydra 5.0"):
+      one screen with one button, drawn by a plugin of our own (ADR 005, section 10).
+- [x] By a button alone (25 Dec 2026, the owner: "não deixa o update automático mais. Coloca um botão"):
+      the splash no longer looks for an update nor installs one. The app looks 10 seconds after it starts
+      and every hour, and downloads; the header shows **Update**, whose Restart and update installs it
       (`desktop/src/updates.rs`). A development build looks for none: `SHELF_UPDATE_STAND_IN`
       names a version for a person to see the button, and installing it fails.
 - [x] `pnpm desktop:release`: from a clean `main`, builds the version `tauri.conf.json` names,
@@ -389,12 +395,20 @@ the sample's 230 games, Bloodborne and two whose Steam apps this computer has in
 - [x] Version 0.2.0, the first released. It is installed by hand once over 0.1.0, which has no
       updater; every later version arrives by itself.
 
-**Done when** the installer opens Save State without a click, and a newer release published is
-installed at the next start without one. Checked: the installer, built under another name so
-the owner's Save State was left alone, installs with no question, shows the splash's window (Save State's
-icon, "INSTALANDO O SHELF", the bar, in Windows' dark), and opens the app; `pnpm desktop:check`
+**Done when** one press in the installer opens Save State, and a newer release published shows
+**Update** in the header and is installed from it. Checked: the installer on GitHub's computers, its buttons
+pressed as Narrator would (below); its window here, with nothing installed; `pnpm desktop:check`
 sees the splash open Save State and go, and say Save State can't be reached when nothing answers. An
 update arriving is seen only with a second release: 0.2.0 is the first.
+
+**The name (25 Dec 2026).** The app installs as Save State, and takes the place of one installed as
+Shelf, its name until 0.19.0 ([ADR 011](adr/011-save-state.md#the-desktop-apps-productname-waited)).
+`.github/workflows/desktop-upgrade.yml` proves it whenever the installer changes: nine computers of
+GitHub's, each with the app as someone may have it (0.18.0, 0.19.0, starting with Windows turned off in
+the app or in Windows, a shortcut deleted, a folder of their own, none), take the new installer;
+one lets 0.19.0 find, check and install the update by itself, one has the program's file held by something
+else until Try again, and one has no WebView2. **Never run it on a computer someone uses:** it installs
+and removes the app under its real name.
 
 Two things the window kept were fixed on the way: the size and place it remembers no longer
 include whether it had Windows' bar (0.1.0 remembered yes, and would have put it back), and a
@@ -597,7 +611,11 @@ the place changes, from a service too ([issue 170](https://github.com/ldallacqua
   the server for every answer, as a browser does on production (architecture section 25, row
   "Desktop check, idle"). It is a check run by hand, not one of the browser tests, which stay
   off until the MVP.
-- **Never:** a real game started by a test, a real Steam opened, production signed in to by a
+- **The installer's window,** with nothing installed, from `desktop/installer/plugin`: `cargo run --release
+  --example window -- pt old` shows it at work, in `en` or `pt`, over nothing (`new`), an older version
+  (`old`), the `same` or a `newer` one, and with `update`, `webview` or `fail` as the way it goes;
+  `cargo run --release --example preview` draws every state to pictures.
+- **Never:** a real installer run on a computer someone uses, a real game started by a test, a real Steam opened, production signed in to by a
   script.
 
 ## 6. When something goes wrong
@@ -605,8 +623,11 @@ the place changes, from a service too ([issue 170](https://github.com/ldallacqua
 | What happens | Why, and what to do |
 | --- | --- |
 | Windows says it protected the PC | The installer is not signed: More info, Run anyway |
+| The installer says its files couldn't be written | The drive is full, or an antivirus or another program holds a file: free some space or close it, then Try again |
+| The installer can't download WebView2 | No internet, or a firewall: Try again, or install it from Microsoft's page, which the window links |
 | "Save State can't be reached" | No internet, or the site is down: Try again when it is back |
-| An update never arrives | The app looks at `latest.json` on this repository's latest release, for five seconds at each start: if GitHub is slow it goes on to Save State and tries the next time. A release whose signature is not made with the key in `.env.local` is refused by every installed app |
+| Something on this computer still says Shelf | An app older than the rename: it takes the new name with its next update. Data folders (`com.ldallacqua.shelf`) and Shelf saves keep theirs (ADR 011) |
+| An update never arrives | The app looks at `latest.json` on this repository's latest release 10 seconds after it starts and every hour, or again after 5 minutes when it couldn't ask; it shows **Update** in the header, and installs nothing until that is pressed. A release whose signature is not made with the key in `.env.local` is refused by every installed app |
 | The key in `.env.local` is lost | Installed apps cannot be updated any more: make a new key, put its public half in `tauri.conf.json`, and install that version by hand once |
 | Play says the file is gone | The game moved or was uninstalled: Choose the file again |
 | Play shows while the game is open | Nothing ties what is running to the game: its launcher left, and the game is in another folder. Choose the game's own file instead of its launcher |

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,6 +7,7 @@ import { renderWithIntl } from '@/test/render'
 import AppUpdate from './app-update'
 import type { Download } from './sources'
 import { setBridgeForTests } from './tauri'
+import { callOffRestart } from './updates'
 
 /** A newer Save State for Windows, offered in the header once the app has it, with its commands faked. */
 
@@ -48,6 +49,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  callOffRestart()
+  vi.useRealTimers()
   setBridgeForTests(undefined)
 })
 
@@ -88,17 +91,70 @@ describe('an update, ready in the app', () => {
     expect(screen.getByText(/Downloads under way pause/)).toBeVisible()
   })
 
-  it('waits for saves being backed up', async () => {
+  it('waits for saves being backed up, then restarts by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     install = () => Promise.reject('busy')
     const user = await opened()
     await user.click(screen.getByRole('button', { name: 'Restart and update' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/backing up a game's saves/)
+    expect(await screen.findByText(/restarts as soon as that’s done/)).toBeVisible()
+    const asked = () => app.mock.calls.filter(([command]) => command === 'install_update').length
+    const before = asked()
+    await act(() => vi.advanceTimersByTimeAsync(2100))
+    expect(asked()).toBeGreaterThan(before)
   })
 
-  it('says when it could not, and that it will at the next start', async () => {
+  it('says on the button that it waits, once the panel is closed', async () => {
+    install = () => Promise.reject('busy')
+    const user = await opened()
+    expect(screen.getByRole('dialog', { name: 'Save State 0.16.0 is ready' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Restart and update' }))
+    await screen.findByText(/restarts as soon as that’s done/)
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('button', { name: 'Restarting soon' })).toBeVisible()
+  })
+
+  it('opens to say why, when the tray was asked and it could not', async () => {
+    renderWithIntl(<AppUpdate />)
+    await screen.findByRole('button', { name: 'Update' })
+    act(() => void window.dispatchEvent(new Event('shelf:update-failed')))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t update/)
+  })
+
+  it('stays shut on the page that says it by itself', async () => {
+    window.history.replaceState(null, '', '/en/settings/app')
+    renderWithIntl(<AppUpdate />)
+    await screen.findByRole('button', { name: 'Update' })
+    act(() => void window.dispatchEvent(new Event('shelf:update-failed')))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('calls the wait off with Later', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    install = () => Promise.reject('busy')
+    const user = await opened()
+    await user.click(screen.getByRole('button', { name: 'Restart and update' }))
+    await screen.findByText(/restarts as soon as that’s done/)
+    await user.click(screen.getByRole('button', { name: 'Later' }))
+    app.mockClear()
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(app).not.toHaveBeenCalledWith('install_update', {})
+  })
+
+  it('says when it could not, and offers it again', async () => {
     install = () => Promise.reject('failed')
     const user = await opened()
     await user.click(screen.getByRole('button', { name: 'Restart and update' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/next time it opens/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t update/)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
+  })
+
+  it('shows the moment the app says one is ready', async () => {
+    ready = null
+    renderWithIntl(<AppUpdate />)
+    await vi.waitFor(() => expect(app).toHaveBeenCalledWith('update_ready', {}))
+    ready = { version: '0.16.0' }
+    act(() => void window.dispatchEvent(new Event('shelf:updates')))
+    expect(await screen.findByRole('button', { name: 'Update' })).toBeVisible()
   })
 })

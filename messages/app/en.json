@@ -1,4 +1,26 @@
 {
+  "Welcome": {
+    "metaTitle": "Welcome",
+    "eyebrow": "Save State for Windows",
+    "title": "Welcome to Save State",
+    "lead": "The same shelf as on the site, in a window of its own, with what only an app on your PC can do.",
+    "same": "Already have a shelf on the site? Sign in with the same account.",
+    "cardsHeading": "What only the app does",
+    "cards": {
+      "play": {
+        "title": "Press Play",
+        "body": "Start a game from its file, chosen once, or through Steam. The Ready to play button then shows only what this PC can start."
+      },
+      "hours": {
+        "title": "Your hours, counted",
+        "body": "While you play a PC game Save State can start, the time adds up on your shelf, across your PCs. To count it, the app starts with Windows, in the tray. Settings turns that off."
+      },
+      "saves": {
+        "title": "Saves, backed up",
+        "body": "For a game you play from its file, turn them on: they’re backed up on this PC when you stop. Choose a folder, OneDrive or Google Drive, and they reach your other PCs too."
+      }
+    }
+  },
   "ThisComputer": {
     "title": "This computer",
     "intro": "Save State for Windows notes which of your computers each session of play came from. Name this one to tell them apart. Only you see it.",
@@ -207,7 +229,7 @@
     "pages": {
       "app": {
         "title": "App",
-        "description": "Starting with Windows, and this computer’s name"
+        "description": "Updates, starting with Windows, and this computer’s name"
       },
       "download-sources": {
         "title": "Download sources",
@@ -221,6 +243,20 @@
         "title": "Saves",
         "description": "How much of each game’s saves is kept"
       }
+    },
+    "updates": {
+      "title": "Updates",
+      "version": "Version {version}",
+      "checked": "Last checked {when}",
+      "body": "Save State looks for a newer version every hour, and installs it only when you say so.",
+      "check": "Check for updates",
+      "again": "Try again",
+      "looking": "Looking for a newer version",
+      "newest": "You have the newest version.",
+      "downloading": "Downloading {version}",
+      "ready": "Save State {version} is ready.",
+      "failed": "Save State couldn’t look for updates. Check the internet connection, then try again.",
+      "old": "This version updates as it starts: quit Save State from the tray, then open it again."
     },
     "startWithWindows": {
       "title": "Start with Windows",
@@ -443,14 +479,16 @@
   },
   "AppUpdate": {
     "button": "Update",
+    "restartingSoon": "Restarting soon",
     "title": "Save State {version} is ready",
-    "body": "Save State closes and opens again, updated, in a few seconds. The hours it is counting are kept.",
+    "body": "Restarting closes Save State and opens it again, updated, in a few seconds. The hours it is counting are kept.",
     "downloads": "Downloads under way pause: resume them from Downloads.",
-    "busy": "Save State is backing up a game's saves. Try again in a moment.",
-    "failed": "Save State couldn't update now. It will the next time it opens.",
+    "waiting": "Save State is backing up a game’s saves. It restarts as soon as that’s done.",
+    "failed": "Save State couldn’t update. Try again in a moment.",
     "later": "Later",
     "restart": "Restart and update",
-    "restarting": "Restarting…"
+    "restarting": "Restarting…",
+    "again": "Try again"
   },
   "PlaceTrouble": {
     "signed-out": {
