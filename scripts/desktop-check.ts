@@ -990,6 +990,8 @@ try {
       pass('Cancel ends the reading, and keeps the address')
     else fail('Cancel lost the address')
 
+    // It stands where Cancel stood, and a press there within half a second is taken for a double click.
+    await shelf.waitForTimeout(600)
     await shelf.getByRole('button', { name: 'From a saved file' }).click()
     const saved = shelf.locator('article').filter({ hasText: 'From a file: hydra-format.json' })
     await saved.waitFor({ timeout: 15_000 })
