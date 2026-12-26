@@ -200,6 +200,10 @@ page as before.
   mode) and starts the new version. Then it opens Shelf: the main window loads the page unseen
   and appears once it is there, and the splash closes. If GitHub does not answer, it goes on to
   Shelf.
+- **Its look** (25 Dec 2026): the site's, always in the default colorway, since it can't know the one a person
+  chose there. The mark on a lit shelf (`src/ui/lit-mark.tsx`, photographed by `pnpm desktop:art`), the
+  site's fonts, and its colors written out in `desktop/splash/style.css`, which a unit test holds to the
+  tokens (`src/ui/tokens/desktop.test.ts`). The welcome page draws the same mark, and the installer will.
 - **While it runs** (9 Nov 2026, the owner: "aparece um botão de atualizar no app que reinicia").
   Closed to the tray, the app may run for days. So half an hour after it starts, and every hour
   after, it looks too, downloads what it finds without a word, and Shelf's header shows
