@@ -20,10 +20,12 @@ import {
   playTime,
   sourceItems,
   tags,
+  vocab,
 } from '@/server/db/schema'
 import {
   readArchived,
   readDevices,
+  readKeywords,
   readLibrary,
   readOwnerGame,
   readOwnerPlay,
@@ -592,6 +594,37 @@ describe('a game only its own account sees (spec 11.1)', () => {
 
     await updateEntry(db, me, entry, { private: false })
     expect((await readLibrary(db, me)).games).toHaveLength(2)
+  })
+
+  it('is not in the public keywords, nor is a keyword only it has', async () => {
+    const entry = await createEntry(db, me, { primaryGameId: hades, status: 'playing' })
+    await createEntry(db, me, { primaryGameId: skyrim, status: 'backlog' })
+    await db.insert(vocab).values([
+      { kind: 'keyword', id: 1, name: 'Greek mythology', slug: 'greek-mythology' },
+      { kind: 'keyword', id: 2, name: 'Dragons', slug: 'dragons' },
+    ])
+    await db
+      .update(games)
+      .set({ keywords: [1, 2] })
+      .where(eq(games.slug, 'hades'))
+    await db
+      .update(games)
+      .set({ keywords: [2] })
+      .where(eq(games.slug, 'the-elder-scrolls-v-skyrim'))
+    const before = await readKeywords(db, me)
+    expect(before.games).toEqual({ hades: [1, 2], 'the-elder-scrolls-v-skyrim': [2] })
+    await updateEntry(db, me, entry, { private: true })
+
+    const seen = await readKeywords(db, me)
+    expect(seen.games).toEqual({ 'the-elder-scrolls-v-skyrim': [2] })
+    expect(seen.names.map((name) => name.name)).toEqual(['Dragons'])
+
+    const mine = await readKeywords(db, me, { mine: true })
+    expect(mine).toEqual(before)
+
+    // Archived, it is in no answer at all, its own account's included (spec 7.4).
+    await setArchived(db, me, entry, true)
+    expect(await readKeywords(db, me, { mine: true })).toEqual(seen)
   })
 })
 

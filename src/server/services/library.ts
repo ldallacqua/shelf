@@ -184,11 +184,11 @@ export const getLibrarySnapshot = async (
 /** Where a public library's current file lives. The address changes when the library does. */
 export const snapshotPath = libraryFilePath
 
-const keywordsOf = async (libraryId: string) =>
+const keywordsOf = async (libraryId: string, options?: { mine: boolean }) =>
   // One transaction, so the keywords are the version's own.
   database().transaction(async (tx) => ({
     version: await readVersion(tx, libraryId),
-    keywords: await readKeywords(tx, libraryId),
+    keywords: await readKeywords(tx, libraryId, options),
   }))
 
 /** A public library's keywords file as text, for its current version. */
@@ -202,9 +202,9 @@ export const getKeywordsFile = async (
   return { version, json: JSON.stringify(encodeKeywords(version, keywords)) }
 }
 
-/** A private library's keywords file, for its own account only, kept nowhere. */
+/** One's own keywords file, its private games' included, for its own account only, kept nowhere. */
 export const readMyKeywordsFile = async (libraryId: string): Promise<string> => {
-  const { version, keywords } = await keywordsOf(libraryId)
+  const { version, keywords } = await keywordsOf(libraryId, { mine: true })
   return JSON.stringify(encodeKeywords(version, keywords))
 }
 

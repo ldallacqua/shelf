@@ -98,7 +98,7 @@ const ownSource = (account: Account): Source =>
     : {
         handle: account.handle,
         library: () => readMyLibrary(account.id),
-        keywords: () => readKeywords(database(), account.id),
+        keywords: () => readKeywords(database(), account.id, { mine: true }),
         game: (slug) => readMyGamePage(account.id, slug),
         shelves: () => readShelves(database(), account.id),
       }
