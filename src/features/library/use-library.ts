@@ -5,6 +5,8 @@ import { startTransition, useEffect, useState } from 'react'
 import type { Library } from '@/domain/library/library'
 import { decodeLibrary, type SnapshotFile } from '@/domain/library/snapshot'
 
+import { signedInAccount } from '@/features/owner/account'
+
 import { snapshotAddress, type LibraryFiles } from './shelf-address'
 
 /**
@@ -36,6 +38,15 @@ const fetchFile = async (files: LibraryFiles, version: number): Promise<Library>
   }
 }
 
+/**
+ * One's own library as its account now asks to see it. The server leaves private games out itself,
+ * once it has heard; until then, and in a file read before, they are left out here (spec 11.1).
+ */
+const asAsked = (library: Library): Library =>
+  signedInAccount()?.hidePrivate && library.games.some((game) => game.private)
+    ? { ...library, games: library.games.filter((game) => !game.private) }
+    : library
+
 /** The library file for a version: fetched once, and kept while the page is open. */
 export const load = (files: LibraryFiles, version: number): Promise<Library> => {
   const id = `${files.kind === 'public' ? files.key : 'mine'}:${version}`
@@ -46,7 +57,7 @@ export const load = (files: LibraryFiles, version: number): Promise<Library> => 
     // A failed attempt is forgotten, so "Try again" really tries again.
     file.catch(() => fetched.delete(id))
   }
-  return file
+  return files.kind === 'mine' ? file.then(asAsked) : file
 }
 
 /** One's own library, fetched fresh: what a private shelf's page starts from. */

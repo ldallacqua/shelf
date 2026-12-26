@@ -22,16 +22,39 @@ const icons = {
   dark: MoonIcon,
 } satisfies Record<ThemeChoice, unknown>
 
-/** The header's theme control: one button that opens the three choices. */
-export function ThemeSwitch() {
+/** The three choices, in a menu: the header's own, or on a phone the site's. */
+export function ThemeChoices() {
   const t = useTranslations('Theme')
   const { choice, setChoice } = useTheme()
+
+  return (
+    <DropdownMenuRadioGroup
+      aria-label={t('label')}
+      value={choice}
+      onValueChange={(value) => setChoice(parseThemeChoice(value))}
+    >
+      {themeChoices.map((option) => {
+        const Icon = icons[option]
+        return (
+          <DropdownMenuRadioItem key={option} value={option}>
+            <Icon aria-hidden="true" className="text-muted" />
+            {t(option)}
+          </DropdownMenuRadioItem>
+        )
+      })}
+    </DropdownMenuRadioGroup>
+  )
+}
+
+/** The header's theme control: one button that opens the three choices. */
+export function ThemeSwitch({ className }: { className?: string }) {
+  const t = useTranslations('Theme')
 
   return (
     <DropdownMenu>
       <Tip label={t('tip')} side="bottom">
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={t('label')}>
+          <Button variant="ghost" size="icon" aria-label={t('label')} className={className}>
             {/* Which icon shows is decided in CSS from <html data-theme>, so it is
                 right on the first paint, before React knows the stored choice. */}
             <SunIcon aria-hidden="true" className="dark:hidden" />
@@ -40,21 +63,7 @@ export function ThemeSwitch() {
         </DropdownMenuTrigger>
       </Tip>
       <DropdownMenuContent>
-        <DropdownMenuRadioGroup
-          aria-label={t('label')}
-          value={choice}
-          onValueChange={(value) => setChoice(parseThemeChoice(value))}
-        >
-          {themeChoices.map((option) => {
-            const Icon = icons[option]
-            return (
-              <DropdownMenuRadioItem key={option} value={option}>
-                <Icon aria-hidden="true" className="text-muted" />
-                {t(option)}
-              </DropdownMenuRadioItem>
-            )
-          })}
-        </DropdownMenuRadioGroup>
+        <ThemeChoices />
       </DropdownMenuContent>
     </DropdownMenu>
   )

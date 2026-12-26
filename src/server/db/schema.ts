@@ -417,8 +417,9 @@ export const devices = sqliteTable(
 
 /**
  * A computer whose Steam has Save State for Steam connected to an account (ADR 013). It may read
- * and change the scores of that account's games, and nothing else. Its key is known to that
- * computer alone: kept here only as its hash, and good until the row goes.
+ * and change the scores of that account's games and, where its account said so, its private games
+ * (`privateGames`); nothing else. Its key is known to that computer alone: kept here only as its
+ * hash, and good until the row goes.
  */
 export const steamConnections = sqliteTable(
   'steam_connections',
@@ -430,6 +431,8 @@ export const steamConnections = sqliteTable(
     /** The computer's own name, as it gave it when it asked. Only ever shown to its account. */
     computer: text().notNull(),
     keyHash: text().notNull().unique(),
+    /** Whether its account let it read which games are private, and make games private, too. */
+    privateGames: integer({ mode: 'boolean' }).notNull().default(false),
     createdAt: integer().notNull(),
     lastUsedAt: integer().notNull(),
   },
@@ -446,6 +449,8 @@ export const steamConnectRequests = sqliteTable(
     /** What the computer proves with that it was the one asking, as its hash. */
     secretHash: text().notNull().unique(),
     computer: text().notNull(),
+    /** What it asks for beyond scores: see `steamConnections.privateGames`. */
+    privateGames: integer({ mode: 'boolean' }).notNull().default(false),
     /** Whoever answered, once someone has. */
     userId: text().references(() => users.id, { onDelete: 'cascade' }),
     allowed: integer({ mode: 'boolean' }),
@@ -455,6 +460,22 @@ export const steamConnectRequests = sqliteTable(
     index('steam_connect_requests_user').on(table.userId),
     index('steam_connect_requests_expires').on(table.expiresAt),
   ],
+)
+
+/**
+ * The Steam apps a library was told are private, by a computer connected to it (ADR 013). Each is
+ * heard once: a game made public here afterwards stays public, whatever another computer says.
+ * `waiting`: no game here was that app yet, so the first one that is starts out private.
+ */
+export const steamPrivateApps = sqliteTable(
+  'steam_private_apps',
+  {
+    userId: libraryOf().notNull(),
+    app: text().notNull(),
+    waiting: integer({ mode: 'boolean' }).notNull(),
+    heardAt: integer().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.app] })],
 )
 
 /** A library's own words for its games. Two libraries may each have a "replay someday". */
@@ -837,6 +858,12 @@ export const users = sqliteTable('users', {
    * (spec 11.1). The owner chooses, in Settings.
    */
   hidePrivate: integer({ mode: 'boolean' }).notNull().default(false),
+  /**
+   * When the owner last asked for everything private or adult to be hidden everywhere at once
+   * (spec 11.1), in milliseconds. A device or a computer's Steam that has not seen this moment
+   * yet hides too; one told to show again since then is left alone.
+   */
+  hiddenAt: integer(),
   /**
    * Every game on this account's shelf is asked about again each day, not only
    * its turn in the daily hundred (architecture, section 8). Set for the

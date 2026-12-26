@@ -4,7 +4,7 @@ import type { Refusal } from '@/domain/library/adding'
 import type { Changed } from '@/domain/library/editing'
 import { placeMany, type Placing, type Standing } from '@/domain/library/placing'
 import { database } from '@/server/db/client'
-import { readStanding, readUnsorted } from '@/server/library/read'
+import { readHolds, readStanding, readUnsorted, type Holds } from '@/server/library/read'
 import { readVersion, setStatuses } from '@/server/library/store'
 import { forAccount, type Done } from '@/server/services/for-account'
 import type { Mine } from '@/server/services/library'
@@ -24,9 +24,18 @@ export const myUnsorted = (): Promise<Done<Placing>> =>
 export const myTally = (): Promise<Done<Standing>> =>
   forAccount((account) => readStanding(database(), account.id, account))
 
-/** How many of an account's games wait for a status: the count beside the header's link to them. */
-export const waitingOf = async (account: Mine): Promise<number> =>
-  (await readStanding(database(), account.id, account)).tally.unsorted
+/**
+ * What the header says and offers of an account's games: how many wait for a status, the count
+ * beside its link to them, and whether any is private or adult, which "Hide now" is for (spec 11.1).
+ */
+export const headerOf = async (account: Mine): Promise<{ waiting: number; holds: Holds }> => {
+  const db = database()
+  const [standing, holds] = await Promise.all([
+    readStanding(db, account.id, account),
+    readHolds(db, account.id),
+  ])
+  return { waiting: standing.tally.unsorted, holds }
+}
 
 /** Many of my games given one status, in one write; or none, if any is not mine. */
 export const placeMine = (body: unknown): Promise<Done<Changed>> => {

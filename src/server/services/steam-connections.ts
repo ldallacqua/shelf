@@ -23,8 +23,9 @@ import { forAccount, refusalFor } from '@/server/services/for-account'
 /**
  * Connecting Save State for Steam to an account (ADR 013). The plugin asks for a code and shows it;
  * its account, signed in here, looks at the code and says yes or no; the plugin, asking again with
- * the secret only it has, is handed a key. The key reads and changes that account's scores and
- * nothing else, and works until its row is gone: disconnected, or unused for ninety days.
+ * the secret only it has, is handed a key. The key reads and changes that account's scores and, where
+ * its account said so, its private games; nothing else. It works until its row is gone:
+ * disconnected, or unused for ninety days.
  *
  * The secret and the key are 256 random bits each, and only their hashes are kept.
  */
@@ -58,11 +59,14 @@ export type Answered =
   | { state: 'expired' }
   | { state: 'connected'; key: string; account: { name: string; handle: string } }
 
-/** A computer whose key was good: which, and whose library it may read and score. */
-export type SteamConnection = { id: string; accountId: string }
+/** A computer whose key was good: which, whose library it may read and score, and what more. */
+export type SteamConnection = { id: string; accountId: string; privateGames: boolean }
 
 export const createSteamConnections = (db: Db) => {
-  const ask = async (computer: string, now = Date.now()): Promise<Asked> => {
+  const ask = async (
+    computer: string,
+    { privateGames = false, now = Date.now() }: { privateGames?: boolean; now?: number } = {},
+  ): Promise<Asked> => {
     await db.delete(steamConnectRequests).where(lt(steamConnectRequests.expiresAt, now))
     const code = newCode()
     const secret = newSecret()
@@ -71,6 +75,7 @@ export const createSteamConnections = (db: Db) => {
       code,
       secretHash: hashOf(secret),
       computer: computerName(computer),
+      privateGames,
       expiresAt: now + CODE_LASTS,
     })
     return {
@@ -85,13 +90,10 @@ export const createSteamConnections = (db: Db) => {
   const look = async (typed: string, now = Date.now()): Promise<SteamRequest> => {
     const code = readCode(typed)
     const [found] = code
-      ? await db
-          .select({ computer: steamConnectRequests.computer })
-          .from(steamConnectRequests)
-          .where(waiting(code, now))
+      ? await db.select(ASKING).from(steamConnectRequests).where(waiting(code, now))
       : []
     if (!code || !found) throw new LibraryError('not-found', 'No such code is waiting')
-    return { code: showCode(code), computer: found.computer }
+    return { code: showCode(code), ...found }
   }
 
   /** The account's yes or no, once: a code already answered is not found. */
@@ -107,10 +109,10 @@ export const createSteamConnections = (db: Db) => {
           .update(steamConnectRequests)
           .set({ userId: accountId, allowed })
           .where(waiting(code, now))
-          .returning({ computer: steamConnectRequests.computer })
+          .returning(ASKING)
       : []
     if (!code || !found) throw new LibraryError('not-found', 'No such code is waiting')
-    return { code: showCode(code), computer: found.computer }
+    return { code: showCode(code), ...found }
   }
 
   /** The plugin asking what came of its code. A yes is handed out once, with the key. */
@@ -134,6 +136,7 @@ export const createSteamConnections = (db: Db) => {
         id: randomUUID(),
         userId: taken.userId,
         computer: taken.computer,
+        privateGames: taken.privateGames,
         keyHash: hashOf(key),
         createdAt: now,
         lastUsedAt: now,
@@ -160,7 +163,7 @@ export const createSteamConnections = (db: Db) => {
         .set({ lastUsedAt: now })
         .where(eq(steamConnections.id, found.id))
     }
-    return { id: found.id, accountId: found.userId }
+    return { id: found.id, accountId: found.userId, privateGames: found.privateGames }
   }
 
   /** The account's computers, the latest used first. */
@@ -206,6 +209,12 @@ export const createSteamConnections = (db: Db) => {
   return { ask, look, answer, collect, open, list, disconnect, forget }
 }
 
+/** What a code's page is told of the computer asking. */
+const ASKING = {
+  computer: steamConnectRequests.computer,
+  privateGames: steamConnectRequests.privateGames,
+}
+
 const waiting = (code: string, now: number) =>
   and(
     eq(steamConnectRequests.code, code),
@@ -220,13 +229,16 @@ export const forgetOldSteam = () => createSteamConnections(database()).forget()
 
 /** `from`: the internet address asking, which may ask for only so many codes an hour. */
 export const askToConnect = async (
-  computer: string,
+  { computer, privateGames }: { computer: string; privateGames: boolean },
   from: string,
 ): Promise<{ ok: true; value: Asked } | Refusal> => {
   try {
     if (!databaseIsDurable()) return { ok: false, reason: 'not-kept' }
     await spendAs(from, 'steam-connect')
-    return { ok: true, value: await createSteamConnections(database()).ask(computer) }
+    return {
+      ok: true,
+      value: await createSteamConnections(database()).ask(computer, { privateGames }),
+    }
   } catch (error) {
     return refusalFor(error)
   }

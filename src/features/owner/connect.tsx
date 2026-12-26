@@ -170,8 +170,17 @@ export function ConnectQuestion({
         <ul className="grid list-disc gap-1 pl-5">
           <li>{t('ask.read')}</li>
           <li>{t('ask.change')}</li>
+          {request.privateGames ? (
+            <>
+              <li>{t('ask.readPrivate')}</li>
+              <li>{t('ask.changePrivate')}</li>
+              <li>{t('ask.hearHide')}</li>
+            </>
+          ) : null}
         </ul>
-        <p className="text-pretty text-muted">{t('ask.only')}</p>
+        <p className="text-pretty text-muted">
+          {t(request.privateGames ? 'ask.onlyPrivate' : 'ask.only')}
+        </p>
       </div>
       <p className="text-sm text-muted">{t('ask.signedInAs', { name: account })}</p>
       {trouble ? <Message said={{ tone: 'trouble', text: trouble }} /> : null}
@@ -206,7 +215,8 @@ type Step =
   /** The code is unknown, over, or answered already: which, is not said. */
   | { at: 'unknown' }
   | { at: 'unread'; code: string; why: 'tooMany' | 'failed' }
-  | { at: 'done'; allowed: boolean }
+  | { at: 'done'; allowed: false }
+  | { at: 'done'; allowed: true; privateGames: boolean }
 
 /**
  * Connecting a computer's Steam to the account signed in (ADR 013): Save State for Steam shows a
@@ -316,7 +326,11 @@ export function Connect() {
       return (
         <div className="mt-6 grid max-w-xl justify-items-start gap-6">
           <StepTitle focused>{t(step.allowed ? 'allowed.title' : 'denied.title')}</StepTitle>
-          <p className="text-pretty">{t(step.allowed ? 'allowed.body' : 'denied.body')}</p>
+          <p className="text-pretty">
+            {!step.allowed
+              ? t('denied.body')
+              : t(step.privateGames ? 'allowed.bodyPrivate' : 'allowed.body')}
+          </p>
           {step.allowed ? (
             <Button asChild>
               <Link href={{ pathname: '/settings/platforms', hash: 'steam-plugin' }}>
@@ -334,7 +348,11 @@ export function Connect() {
         const result = await callApi('POST', `/api/v1/me/steam/codes/${request.code}`, { allow })
         if (result.ok) {
           if (allow) steamAllowed(request.computer)
-          setStep({ at: 'done', allowed: allow })
+          setStep(
+            allow
+              ? { at: 'done', allowed: true, privateGames: request.privateGames }
+              : { at: 'done', allowed: false },
+          )
         } else if (result.reason === 'not-found') setStep({ at: 'unknown' })
         else {
           const trouble = result.reason === 'too-many' ? 'tooMany' : 'failed'

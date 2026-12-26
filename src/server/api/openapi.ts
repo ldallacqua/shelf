@@ -25,6 +25,9 @@ import {
   apiSteamCollected,
   apiSteamComputers,
   apiSteamDisconnected,
+  apiSteamPrivate,
+  apiSteamPrivateChanges,
+  apiSteamPrivateTaken,
   apiSteamRequest,
   apiSteamScores,
   apiSteamTaken,
@@ -193,6 +196,9 @@ export const openApiDocument = () => {
     apiSteamScores,
     apiSteamChanges,
     apiSteamTaken,
+    apiSteamPrivate,
+    apiSteamPrivateChanges,
+    apiSteamPrivateTaken,
     apiSteamDisconnected,
     apiSteamRequest,
     apiSteamAnswer,
@@ -544,6 +550,37 @@ export const openApiDocument = () => {
             200: { description: 'What those scores are now', ...json('SteamScoresTaken') },
             400: REFUSALS[400],
             ...STEAM_REFUSALS,
+            503: REFUSALS[503],
+          },
+        },
+      },
+      '/steam/private': {
+        get: {
+          summary:
+            'The account’s private games, by Steam app id, for a connected computer its account let see them.',
+          security: STEAM,
+          parameters: [
+            query('since', 'The version last read: at it still, no apps are sent again', {
+              type: 'integer',
+              minimum: 0,
+            }),
+          ],
+          responses: {
+            200: { description: 'Private games', ...json('SteamPrivateGames') },
+            ...STEAM_REFUSALS,
+            403: { description: 'Allowed for scores alone', ...json('Error') },
+          },
+        },
+        post: {
+          summary:
+            'Makes games hidden in Steam private, each app heard once, or hides everywhere at once. Nothing here makes a game public.',
+          security: STEAM,
+          requestBody: { required: true, ...json('SteamPrivateChanges') },
+          responses: {
+            200: { description: 'How the account hides now', ...json('SteamPrivateGamesTaken') },
+            400: REFUSALS[400],
+            ...STEAM_REFUSALS,
+            403: { description: 'Allowed for scores alone', ...json('Error') },
             503: REFUSALS[503],
           },
         },

@@ -15,6 +15,7 @@ let who: AccountState
 const waitingChanged = vi.hoisted(() => vi.fn())
 vi.mock('@/features/owner/account', () => ({
   useAccount: () => who,
+  useOwnGames: () => who,
   useOwnView: () => 0,
   waitingChanged,
 }))

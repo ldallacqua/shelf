@@ -15,11 +15,8 @@ export type SteamScore = { entryId: string; score: number | null }
 /** Steam's app ids are whole numbers; IGDB's lists hold a few addresses that are not. */
 const isApp = (app: string) => /^[1-9]\d{0,9}$/.test(app)
 
-/**
- * The game each app is: whoever claims it most strongly. Claimed as strongly by two games, it is
- * neither's: a score given in Steam would land on one of them by chance.
- */
-export const appsOfGames = (claims: readonly AppClaim[]): Map<string, string> => {
+/** The games each app may be: whoever claims it most strongly, together where they do so equally. */
+export const gamesOfApps = (claims: readonly AppClaim[]): Map<string, ReadonlySet<string>> => {
   const best = new Map<string, { strength: number; games: Set<string> }>()
   for (const { app, entryId, by } of claims) {
     if (!isApp(app)) continue
@@ -28,13 +25,20 @@ export const appsOfGames = (claims: readonly AppClaim[]): Map<string, string> =>
     if (!held || strength < held.strength) best.set(app, { strength, games: new Set([entryId]) })
     else if (strength === held.strength) held.games.add(entryId)
   }
-  return new Map(
-    [...best].flatMap(([app, { games }]) => {
+  return new Map([...best].map(([app, { games }]) => [app, games]))
+}
+
+/**
+ * The game each app is. Claimed as strongly by two games, it is neither's: a score given in Steam
+ * would land on one of them by chance.
+ */
+export const appsOfGames = (claims: readonly AppClaim[]): Map<string, string> =>
+  new Map(
+    [...gamesOfApps(claims)].flatMap(([app, games]) => {
       const [only, another] = games
       return only && !another ? [[app, only] as const] : []
     }),
   )
-}
 
 /** The letters of a code: no vowels, so it spells nothing, and none taken for another. */
 export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
@@ -58,8 +62,11 @@ export const showCode = (code: string): string => `${code.slice(0, 4)}-${code.sl
 export const computerName = (given: string): string =>
   given.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim() || 'PC'
 
-/** A computer asking to be connected, as its code's page shows it. */
-export type SteamRequest = { code: string; computer: string }
+/**
+ * A computer asking to be connected, as its code's page shows it. `privateGames`: it asks to read
+ * which games are private, and to make games private, beside the scores.
+ */
+export type SteamRequest = { code: string; computer: string; privateGames: boolean }
 
 /** A computer whose Steam is connected, as Settings lists it. Times in milliseconds. */
 export type SteamComputer = {
@@ -69,5 +76,5 @@ export type SteamComputer = {
   lastUsedAt: number
 }
 
-/** Scores sent at once: more go in a next request. */
+/** Scores, or private games, sent at once: more go in a next request. */
 export const MAX_SCORES = 200

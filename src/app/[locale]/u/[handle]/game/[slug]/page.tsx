@@ -7,6 +7,7 @@ import { imageUrl, IMAGE_HOSTS } from '@/domain/igdb/images'
 import { videoGameData } from '@/domain/library/game-page'
 import { GameDetail } from '@/features/game-detail/game-detail'
 import { GameMissing } from '@/features/game-detail/game-missing'
+import { HiddenTitleScript } from '@/features/game-detail/hidden-title-script'
 import { GameSkeleton } from '@/features/game-detail/game-skeleton'
 import { FromLibrary } from '@/features/game-detail/hand-off'
 import { PrivateGameLater } from '@/features/game-detail/private-game-later'
@@ -88,6 +89,7 @@ async function GameFrame({
     cover: (id) => imageUrl(id, 'cover_big_2x'),
     screenshot: (id) => imageUrl(id, 'screenshot_huge'),
   })
+  const t = await getTranslations('Game')
   const platforms = new Map(page.facts.names.platform.map((platform) => [platform.id, platform]))
 
   return (
@@ -97,9 +99,15 @@ async function GameFrame({
       <script
         type="application/ld+json"
         // Our own data, with `<` escaped so no text in it can close the script.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '<') }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }}
       />
-      <UnlessHidden handle={library.handle} slug={page.game.slug} title={page.game.title}>
+      {page.game.adult ? <HiddenTitleScript title={t('metaNotFound')} /> : null}
+      <UnlessHidden
+        handle={library.handle}
+        slug={page.game.slug}
+        title={page.game.title}
+        adult={page.game.adult}
+      >
         <GameDetail
           handle={library.handle}
           game={page.game}

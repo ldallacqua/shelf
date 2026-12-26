@@ -70,18 +70,20 @@ export const createSteamScores = (db: Db, libraryId: string) => {
   return { read, take }
 }
 
-export type NotConnected = { ok: false; reason: 'not-connected' }
+/** No key, or a good one its account never let do this. */
+export type NotConnected = { ok: false; reason: 'not-connected' | 'not-allowed' }
 type PluginAnswer<T> = { ok: true; value: T } | Refusal | NotConnected
 
 /** Runs a plugin's request on the library its key opens, or refuses it. */
-const forPlugin = async <T>(
+export const forPlugin = async <T>(
   request: Request,
   run: (connection: SteamConnection) => Promise<T>,
-  writes = false,
+  { writes = false, privateGames = false }: { writes?: boolean; privateGames?: boolean } = {},
 ): Promise<PluginAnswer<T>> => {
   try {
     const connection = await connectionOf(request)
     if (!connection) return { ok: false, reason: 'not-connected' }
+    if (privateGames && !connection.privateGames) return { ok: false, reason: 'not-allowed' }
     if (writes && !databaseIsDurable()) return { ok: false, reason: 'not-kept' }
     return { ok: true, value: await run(connection) }
   } catch (error) {
@@ -107,7 +109,7 @@ export const takeFromSteam = (
       if (changed) revalidateTag(libraryTag(accountId), { expire: 0 })
       return taken
     },
-    true,
+    { writes: true },
   )
 
 /** The plugin disconnecting itself. */
@@ -118,5 +120,5 @@ export const disconnectSteam = (request: Request) =>
       await createSteamConnections(database()).disconnect(accountId, id)
       return { disconnected: true as const }
     },
-    true,
+    { writes: true },
   )

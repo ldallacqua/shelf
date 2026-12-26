@@ -10,7 +10,7 @@ import type { NotConnected } from '@/server/services/steam-scores'
 
 /**
  * What Save State for Steam says and hears (ADR 013): connecting a computer to an account, and the
- * scores between them. The site's own side of connecting is here too.
+ * scores and private games between them. The site's own side of connecting is here too.
  */
 
 const computer = z
@@ -27,7 +27,13 @@ const app = z
   .describe('A Steam app id')
 const scores = z.record(app, score).describe('Scores by Steam app id')
 
-export const apiSteamAsk = z.object({ computer }).meta({ id: 'SteamConnectAsk' })
+const privateGames = z
+  .boolean()
+  .describe('Whether it asks to read which games are private, and to make games private, too')
+
+export const apiSteamAsk = z
+  .object({ computer, privateGames: privateGames.default(false) })
+  .meta({ id: 'SteamConnectAsk' })
 
 export const apiSteamAsked = z
   .object({
@@ -85,12 +91,48 @@ export const apiSteamTaken = z
   })
   .meta({ id: 'SteamScoresTaken' })
 
+const hide = z.boolean().describe('Whether the account hides its private games from itself now')
+const hiddenAt = z
+  .int()
+  .nullable()
+  .describe(
+    'When the account last asked to hide everywhere at once, in milliseconds: a computer that has not seen this moment hides too',
+  )
+
+export const apiSteamPrivate = z
+  .object({
+    version: z.int().describe('The library’s version'),
+    hide,
+    hiddenAt,
+    apps: z
+      .array(app)
+      .nullable()
+      .describe('Every app that is private; null when nothing changed since `since`'),
+  })
+  .meta({ id: 'SteamPrivateGames' })
+
+export const apiSteamPrivateChanges = z
+  .object({
+    apps: z
+      .array(app)
+      .max(MAX_SCORES)
+      .default([])
+      .describe('Apps to make private, each heard once'),
+    hide: z.literal(true).optional().describe('Hide everywhere, now'),
+  })
+  .refine((sent) => sent.hide || sent.apps.length > 0)
+  .meta({ id: 'SteamPrivateChanges' })
+
+export const apiSteamPrivateTaken = z
+  .object({ hide, hiddenAt })
+  .meta({ id: 'SteamPrivateGamesTaken' })
+
 export const apiSteamDisconnected = z
   .object({ disconnected: z.literal(true) })
   .meta({ id: 'SteamDisconnected' })
 
 export const apiSteamRequest = z
-  .object({ code, computer: z.string() })
+  .object({ code, computer: z.string(), privateGames })
   .meta({ id: 'SteamConnectRequest' })
 
 export const apiSteamAnswer = z.object({ allow: z.boolean() }).meta({ id: 'SteamConnectAnswer' })
@@ -121,13 +163,17 @@ export const pluginAnswer = <T extends z.ZodType>(
       headers: { 'Cache-Control': 'private, no-store' },
     })
   }
-  return result.reason === 'not-connected'
-    ? failure(
-        401,
-        'not-connected',
-        'This computer is not connected to an account, or no longer is.',
-      )
-    : refused(result)
+  if (result.reason === 'not-connected') {
+    return failure(
+      401,
+      'not-connected',
+      'This computer is not connected to an account, or no longer is.',
+    )
+  }
+  if (result.reason === 'not-allowed') {
+    return failure(403, 'not-allowed', 'Its account has not let this computer do that.')
+  }
+  return refused({ ok: false, reason: result.reason })
 }
 
 /** Where a request comes from, as Vercel's edge says: a header a visitor sends is replaced there. */

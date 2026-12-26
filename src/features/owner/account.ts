@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react'
 
 import { inDesktopApp } from '@/features/desktop/tauri'
 
+import { hideWaits } from './hide-waits'
+
 /**
  * Who is signed in (architecture, section 9; ADR 004). Pages are built ahead
  * for everyone, so they never ask the server who is reading; the browser
@@ -21,6 +23,17 @@ export type SignedIn = {
   shelfPublic: boolean
   /** Whether its private games are hidden from it too (spec 11.1): its own files then have none. */
   hidePrivate?: boolean
+  /** When it last asked to hide everywhere at once ("Hide now"), in milliseconds; absent if never. */
+  hiddenAt?: number
+  /** Whether any of its games is private or adult: what "Hide now" would hide; unknown until said. */
+  holds?: { private: boolean; adult: boolean }
+  /**
+   * Hidden here, and not yet by the server, which still answers with its private games: what reads
+   * them from there waits, as while checking. Only ever said by this browser.
+   */
+  hiding?: boolean
+  /** The last try to tell the server so did not reach it. */
+  hideFailed?: boolean
   /** How many of its games wait for a status (spec 4.5), for the header's count; unknown until said. */
   waiting?: number
 }
@@ -51,16 +64,7 @@ const set = (next: AccountState) => {
 const hinted = (): boolean => document.cookie.split(/;\s*/).includes(`${HINT}=1`)
 
 type Answer =
-  | {
-      signedIn: true
-      handle: string
-      name: string
-      image?: string
-      shelfPublic: boolean
-      hidePrivate?: boolean
-      waiting?: number
-    }
-  | { signedIn: false }
+  ({ signedIn: true } & Omit<SignedIn, 'status' | 'hiding' | 'hideFailed'>) | { signedIn: false }
 
 const ask = () => {
   asking ??= fetch('/api/v1/me', { cache: 'no-store' })
@@ -72,10 +76,16 @@ const ask = () => {
   return asking
 }
 
-const signedIn = (account: Omit<SignedIn, 'status'>): SignedIn => ({
-  ...account,
-  status: 'signed-in',
-})
+/** As the server says, unless it was hidden here since and the server has yet to hear it. */
+const signedIn = (account: Omit<SignedIn, 'status'>): SignedIn => {
+  const hiding = hideWaits() === account.handle
+  return {
+    ...account,
+    status: 'signed-in',
+    hidePrivate: hiding || account.hidePrivate,
+    hiding,
+  }
+}
 
 const current = (): AccountState => {
   if (!state) {
@@ -99,6 +109,15 @@ const subscribe = (listener: () => void) => {
 export const useAccount = (ahead: 'visitor' | 'checking' = 'visitor'): AccountState =>
   useSyncExternalStore(subscribe, current, () => (ahead === 'checking' ? CHECKING : VISITOR))
 
+/**
+ * The same, for a page that asks the server for one's own games: still checking while "Hide now"
+ * has not reached the server, which would answer with what was just hidden.
+ */
+export const useOwnGames = (): AccountState => {
+  const account = useAccount('checking')
+  return account.status === 'signed-in' && account.hiding ? CHECKING : account
+}
+
 /** Whether the shelf with this handle is the signed-in account's own: where edit controls go. */
 export const useIsMine = (handle: string | undefined): boolean => {
   const account = useAccount()
@@ -117,8 +136,9 @@ export const signedInAccount = (): SignedIn | undefined => {
  */
 export const accountChanged = (next: Omit<SignedIn, 'status'>) => {
   const before = state?.status === 'signed-in' ? state : undefined
-  if (before && Boolean(before.hidePrivate) !== Boolean(next.hidePrivate)) ownView += 1
-  set(signedIn({ waiting: before?.waiting, ...next }))
+  const after = signedIn({ waiting: before?.waiting, holds: before?.holds, ...next })
+  if (before && Boolean(before.hidePrivate) !== Boolean(after.hidePrivate)) ownView += 1
+  set(after)
 }
 
 /**
@@ -139,6 +159,12 @@ export const useOwnView = (): number =>
  */
 export const waitingChanged = (waiting: number) => {
   if (state?.status === 'signed-in' && state.waiting !== waiting) set({ ...state, waiting })
+}
+
+/** One of its games was just made private: from now on there is something to hide. */
+export const holdsPrivate = () => {
+  if (state?.status === 'signed-in' && state.holds && !state.holds.private)
+    set({ ...state, holds: { ...state.holds, private: true } })
 }
 
 /** After signing out, or deleting the account: a visitor again, at once. */

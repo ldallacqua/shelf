@@ -118,6 +118,11 @@ export const PrivateGamesFailed: Story = {
   render: () => <PrivateGamesView {...privateGames} hidden={false} saving="failed" />,
 }
 
+/** "Hide now" was pressed in the header, and the account has not heard it yet. */
+export const PrivateGamesNotSavedYet: Story = {
+  render: () => <PrivateGamesView {...privateGames} hidden waits />,
+}
+
 export const PrivateGamesOnTheirWay: Story = { render: () => <PrivateGamesGhost /> }
 
 /** Its cards ask the server; here nothing answers, so they say so. */

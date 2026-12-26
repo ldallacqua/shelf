@@ -15,7 +15,7 @@ const meta = {
     ),
   ],
   args: {
-    request: { code: 'BCDF-GHJK', computer: 'DESKTOP-7Q2LK9' },
+    request: { code: 'BCDF-GHJK', computer: 'DESKTOP-7Q2LK9', privateGames: true },
     account: 'Ana',
     focused: false,
     onAnswer: () => undefined,
@@ -27,6 +27,11 @@ type Story = StoryObj<typeof meta>
 
 export const Question: Story = {}
 
+/** The plugin before 0.4 asks for the scores alone. */
+export const ScoresOnly: Story = {
+  args: { request: { code: 'BCDF-GHJK', computer: 'DESKTOP-7Q2LK9', privateGames: false } },
+}
+
 export const Allowing: Story = { args: { busy: 'allow' } }
 
 export const Refusing: Story = { args: { busy: 'deny' } }
@@ -37,7 +42,7 @@ export const DidNotWork: Story = {
 
 /** The computer names itself: whatever it says stays on its one line. */
 export const LongName: Story = {
-  args: { request: { code: 'BCDF-GHJK', computer: 'W'.repeat(60) } },
+  args: { request: { code: 'BCDF-GHJK', computer: 'W'.repeat(60), privateGames: true } },
 }
 
 /** Opened without a code: it is typed. */

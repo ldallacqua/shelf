@@ -3,13 +3,13 @@ import { bodyOf } from '@/server/api/writes'
 import { checkAccount } from '@/server/auth/account'
 import { SIGNED_IN_HINT_COOKIE } from '@/server/auth/auth'
 import { changeMyAccount } from '@/server/services/account'
-import { waitingOf } from '@/server/services/placing'
+import { headerOf } from '@/server/services/placing'
 
 /**
  * Who is asking: an account, or nobody in particular. The page asks only
  * when the hint cookie says it is worth it, and draws edit controls only on
  * the account's own shelf, after a yes (architecture, section 9). An account
- * hears how many of its games wait for a status too. Never cached anywhere.
+ * hears how many of its games wait for a status too, and whether any is private or adult. Never cached anywhere.
  */
 
 const PRIVATE = { 'Cache-Control': 'private, no-store' }
@@ -25,14 +25,14 @@ export async function GET(request: Request) {
   }
   if (!account) return Response.json({ signedIn: false }, { headers })
   const { id: _, ...shown } = account
-  // How many games wait for a status, for the header's count (spec 4.5).
-  return Response.json({ signedIn: true, ...shown, waiting: await waitingOf(account) }, { headers })
+  return Response.json({ signedIn: true, ...shown, ...(await headerOf(account)) }, { headers })
 }
 
 /**
  * Changes the account's own name, handle, whether its shelf is public, or
  * whether its private games are hidden from it too:
- * `{ name?, handle?, shelfPublic?, hidePrivate? }`. Answers with the account,
+ * `{ name?, handle?, shelfPublic?, hidePrivate? }`. `hideEverywhere: true` hides them now, here
+ * and on everything connected to the account. Answers with the account,
  * its library's new version and how many games wait. A taken or unfit handle answers 409
  * or 400 with why.
  */
@@ -40,9 +40,9 @@ export async function PATCH(request: Request) {
   const result = await changeMyAccount(await bodyOf(request))
   if (result.ok) {
     const { id: _, ...shown } = result.account
-    const waiting = await waitingOf(result.account)
+    const header = await headerOf(result.account)
     return Response.json(
-      { signedIn: true, ...shown, waiting, version: result.version },
+      { signedIn: true, ...shown, ...header, version: result.version },
       { headers: PRIVATE },
     )
   }

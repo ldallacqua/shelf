@@ -15,6 +15,8 @@
     "menu": "Menu",
     "igdbCredit": "Dados e capas dos jogos: <link>IGDB.com</link> e Steam.",
     "dismiss": "Dispensar",
+    "hideNow": "Esconder agora",
+    "hidden": "Pronto.",
     "privacy": "Privacidade",
     "terms": "Termos",
     "window": {
@@ -694,8 +696,6 @@
     "outOfTen": "de 10",
     "owned": "Tenho em",
     "wanted": "Quero em",
-    "adultHidden": "Este aparelho esconde jogos adultos: a capa, a arte e as capturas deste não aparecem.",
-    "showAdult": "Mostrar jogos adultos",
     "copy": "{platform}, {format}",
     "played": "Jogado",
     "added": "Adicionado",
@@ -1633,7 +1633,8 @@
     "privateGames": {
       "title": "Seus jogos privados",
       "label": "Esconder jogos privados na sua própria estante",
-      "body": "Os outros nunca veem os jogos que você marca como Privado. Ligue para deixar de vê-los também, em todos os aparelhos em que você entrar: eles saem da estante, dos troféus e de Organizar, e não entram em nenhuma contagem. Nada é apagado."
+      "body": "Os outros nunca veem os jogos que você marca como Privado. Ligue para deixar de vê-los também, em todos os aparelhos em que você entrar: eles saem da estante, dos troféus e de Organizar, e não entram em nenhuma contagem. Nada é apagado. Os PCs com a Steam que você permitiu ver os jogos privados também os escondem.",
+      "waits": "Ainda não foi salvo na sua conta. Vamos tentar de novo."
     },
     "adult": {
       "title": "Jogos adultos",
@@ -2153,7 +2154,7 @@
       },
       "steamPlugin": {
         "title": "Save State for Steam",
-        "body": "Se você conectar o plugin Save State for Steam, o Save State guarda o nome daquele computador, quando você o conectou e quando ele foi usado pela última vez, e só você vê isso. O plugin lê e muda as notas dos seus jogos, e nada mais. A chave dele fica naquele computador: o Save State guarda só uma forma embaralhada dela, que não pode ser transformada de volta. Desconectar o computador apaga tudo isso, e 90 dias sem uso também. Para evitar abusos, ele também guarda por cerca de um dia o endereço de internet que pede um código."
+        "body": "Se você conectar o plugin Save State for Steam, o Save State guarda o nome daquele computador, quando você o conectou e quando ele foi usado pela última vez, e só você vê isso. O plugin lê e muda as notas dos seus jogos. Se você permitir os jogos privados também, ele lê quais jogos são privados e quando você usou o botão “Esconder agora” pela última vez, e envia os números de identificação, na Steam, dos jogos que você esconde lá, que o Save State torna privados e guarda até você apagar a sua conta, inclusive os que não estão na sua estante. Ele não lê nem muda mais nada. A chave dele fica naquele computador: o Save State guarda só uma forma embaralhada dela, que não pode ser transformada de volta. Desconectar o computador apaga o nome, as datas e a chave dele, e 90 dias sem uso também. Para evitar abusos, ele também guarda por cerca de um dia o endereço de internet que pede um código."
       },
       "nintendo": {
         "title": "Nintendo",
@@ -2506,6 +2507,10 @@
       "able": "Ele vai poder:",
       "read": "Ler as notas dos seus jogos",
       "change": "Mudar essas notas",
+      "readPrivate": "Ver quais dos seus jogos são privados",
+      "changePrivate": "Tornar jogos privados",
+      "hearHide": "Saber quando você usa o botão “Esconder agora”",
+      "onlyPrivate": "Nada além disso: ele não pode tornar um jogo público. Continua conectado até você desconectar ou até passarem 90 dias sem uso.",
       "only": "Nada além disso. Ele continua conectado até você desconectar ou até passarem 90 dias sem uso.",
       "signedInAs": "Você entrou como {name}.",
       "allow": "Permitir",
@@ -2515,6 +2520,7 @@
     "allowed": {
       "title": "PC conectado",
       "body": "Volte para a Steam para terminar. Nada é sincronizado até você confirmar lá.",
+      "bodyPrivate": "Volte para a Steam para terminar. Nenhum jogo muda até você confirmar lá.",
       "see": "Ver PCs conectados"
     },
     "denied": {
@@ -2532,7 +2538,7 @@
   },
   "SteamComputers": {
     "title": "Save State for Steam",
-    "intro": "Um plugin dentro da Steam que mantém as suas notas iguais lá e aqui. Ele é separado da conexão com a Steam acima, que traz os seus jogos.",
+    "intro": "Um plugin dentro da Steam que sincroniza as suas notas e os seus jogos privados com esta conta. Ele é separado da conexão com a Steam acima, que traz os seus jogos.",
     "empty": "Nenhum PC conectado. Instale o plugin e conecte pelas configurações dele, na Steam.",
     "get": "Baixar o Save State for Steam",
     "loading": "Carregando os seus PCs…",
@@ -2543,7 +2549,7 @@
     "disconnect": "Desconectar",
     "disconnectOne": "Desconectar {name}",
     "ask": "Desconectar {name}?",
-    "askBody": "Ele para de sincronizar. As notas daqui e as desse PC ficam como estão.",
+    "askBody": "Ele para de sincronizar. Nada muda aqui nem nesse PC.",
     "keep": "Manter",
     "disconnected": "{name} desconectado.",
     "failed": "Não deu para desconectar. Tente de novo."

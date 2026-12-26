@@ -7,6 +7,7 @@ import { WindowControls } from '@/features/desktop/window-controls'
 import { WindowFrame } from '@/features/desktop/window-frame'
 import { LanguageSwitch } from '@/features/language/language-switch'
 import { AccountMenu } from '@/features/owner/account-menu'
+import { HideNowLater } from '@/features/owner/hide-now-later'
 import { ThemeSwitch } from '@/features/theme/theme-switch'
 import { Link } from '@/i18n/navigation'
 import { LogoMark } from '@/ui/logo'
@@ -18,13 +19,14 @@ import { NavLinks } from './nav-links'
 /**
  * The header on every page: the name, the links into the shelf in the
  * address (or one's own), search, theme and language, and the account's
- * menu. Signed in, Add, for one's own shelf. In Shelf for Windows it is
+ * menu. Signed in, "Hide now" while there is something to hide, and Add, for
+ * one's own shelf. In Shelf for Windows it is
  * also the window's bar, with the window's controls at its right end, and
  * says when a newer version is ready to go in.
  *
- * On a phone the links and the language fold into the menu, so the name
- * keeps its place from 22rem, signed in with Add too: below that, the mark
- * stands for it. One rule for everyone, so the first paint is right before
+ * On a phone the links, the theme and the language fold into the menu, so the
+ * name keeps its place from 23rem, signed in with "Hide now" and Add too:
+ * below that, the mark stands for it. One rule for everyone, so the first paint is right before
  * the account is known.
  */
 export function Header({ add }: { add?: AddActions }) {
@@ -44,7 +46,7 @@ export function Header({ add }: { add?: AddActions }) {
           className="-ml-1 flex items-center gap-2 self-center rounded-control px-1 py-1 title text-lg"
         >
           <LogoMark />
-          <span data-yields="name" className="whitespace-nowrap max-[22rem]:hidden">
+          <span data-yields="name" className="whitespace-nowrap max-[23rem]:hidden">
             {meta('siteName')}
           </span>
         </Link>
@@ -54,10 +56,11 @@ export function Header({ add }: { add?: AddActions }) {
         </nav>
 
         <div className="ml-auto flex items-center gap-0.5">
+          <HideNowLater />
           {add ? <AddButton actions={add} /> : null}
           <HeaderSearch />
           <InAppHeader />
-          <ThemeSwitch />
+          <ThemeSwitch className="max-md:hidden" />
           <LanguageSwitch className="max-md:hidden" />
           <AccountMenu />
           <MobileNav className="md:hidden" />

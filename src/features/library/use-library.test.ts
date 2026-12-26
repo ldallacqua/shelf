@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { LIBRARY_FILE_REVISION } from '@/domain/library/file-address'
-import { emptyLibrary } from '@/domain/library/library'
+import { emptyLibrary, type LibraryGame } from '@/domain/library/library'
 import { encodeLibrary } from '@/domain/library/snapshot'
+
+import { accountChanged } from '@/features/owner/account'
 
 import { snapshotAddress } from './shelf-address'
 import { load } from './use-library'
@@ -54,6 +56,41 @@ describe('loading the library file', () => {
     await vi.runAllTimersAsync()
     expect((await library).version).toBe(9)
     expect(fetched).toHaveBeenCalledTimes(5)
+  })
+
+  it('leaves my private games out as soon as I hide them, whatever the server still answers', async () => {
+    const game = (slug: string, extra: Partial<LibraryGame> = {}): LibraryGame => ({
+      slug,
+      title: slug,
+      status: 'backlog',
+      addedOn: '2026-01-01' as LibraryGame['addedOn'],
+      minutes: 0,
+      igdbRatingCount: 0,
+      kind: 'other',
+      featured: false,
+      hasNotes: false,
+      copies: [],
+      genres: [],
+      themes: [],
+      modes: [],
+      perspectives: [],
+      platforms: [],
+      franchises: [],
+      series: [],
+      developers: [],
+      publishers: [],
+      tags: [],
+      ...extra,
+    })
+    const own = { ...emptyLibrary(8), games: [game('hades', { private: true }), game('skyrim')] }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(encodeLibrary(own)))
+    const slugs = async () => (await load({ kind: 'mine' }, 8)).games.map((each) => each.slug)
+    const ana = { handle: 'ana', name: 'Ana', shelfPublic: true }
+    accountChanged(ana)
+    expect(await slugs()).toEqual(['hades', 'skyrim'])
+    accountChanged({ ...ana, hidePrivate: true })
+    expect(await slugs()).toEqual(['skyrim'])
+    accountChanged(ana)
   })
 
   it('takes the version asked for at once', async () => {

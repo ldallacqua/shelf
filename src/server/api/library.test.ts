@@ -185,6 +185,7 @@ describe('the OpenAPI document', () => {
       '/steam/connect/answer',
       '/steam/connection',
       '/steam/scores',
+      '/steam/private',
       '/me/steam/codes/{code}',
       '/me/steam/computers',
       '/me/steam/computers/{id}',
@@ -243,6 +244,9 @@ describe('the OpenAPI document', () => {
       'SteamConnectCollected',
       'SteamConnectRequest',
       'SteamDisconnected',
+      'SteamPrivateChanges',
+      'SteamPrivateGames',
+      'SteamPrivateGamesTaken',
       'SteamScoreChanges',
       'SteamScores',
       'SteamScoresTaken',
@@ -260,6 +264,7 @@ describe('the OpenAPI document', () => {
       '/me/steam/codes/{code}',
       '/me/steam/computers',
       '/steam/scores',
+      '/steam/private',
     ]
     // Before a computer is connected there is nothing to sign in with: its code is what it has.
     const unsigned = ['/steam/connect', '/steam/connect/answer']

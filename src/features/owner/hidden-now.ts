@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 
-import { useAccount } from './account'
+import { holdsPrivate, useAccount } from './account'
 
 /**
  * The games of my own made private, or public again, in this visit. The router keeps the pages one
@@ -16,8 +16,12 @@ const listeners = new Set<() => void>()
 /** This game of my own was just made private, or no longer is. */
 export const setPrivateNow = (slug: string, isPrivate: boolean): void => {
   changed.set(slug, isPrivate)
+  if (isPrivate) holdsPrivate()
   listeners.forEach((listener) => listener())
 }
+
+/** Whether this visit made this game private. */
+export const isPrivateNow = (slug: string): boolean => changed.get(slug) === true
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener)

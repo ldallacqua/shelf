@@ -6,12 +6,14 @@ import { Suspense } from 'react'
 
 import { LanguageSwitch } from '@/features/language/language-switch'
 import { useAccount } from '@/features/owner/account'
+import { ThemeChoices } from '@/features/theme/theme-switch'
 import { Link, usePathname } from '@/i18n/navigation'
 import { Button } from '@/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/ui/dropdown-menu'
@@ -26,6 +28,7 @@ type MenuProps = { handle?: string; pathname?: string; className?: string }
 function Menu({ handle, pathname, className }: MenuProps) {
   const t = useTranslations('Shell')
   const account = useTranslations('Account')
+  const theme = useTranslations('Theme')
   // Signed in, the account menu beside this one has the way out; a visitor's ways in are here.
   const visitor = useAccount().status === 'visitor'
   const waiting = useOwnWaiting(handle)
@@ -76,8 +79,11 @@ function Menu({ handle, pathname, className }: MenuProps) {
             </DropdownMenuItem>
           </>
         ) : null}
-        {/* Last, a setting: the header's row has no room for it on a phone. */}
+        {/* Last, the settings the header's row has no room for on a phone. */}
         {handle || waiting !== undefined || visitor ? <DropdownMenuSeparator /> : null}
+        <DropdownMenuLabel>{theme('label')}</DropdownMenuLabel>
+        <ThemeChoices />
+        <DropdownMenuSeparator />
         <LanguageSwitch menu />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -94,7 +100,7 @@ function MenuForAccount({ className }: { className?: string }) {
 
 /**
  * On a phone the main links fold into one menu button, with a visitor's
- * ways in and the other language. Until the address is known, the menu shows
+ * ways in, the theme and the other language. Until the address is known, the menu shows
  * one's own shelf, with no link marked as current.
  */
 export function MobileNav({ className }: { className?: string }) {

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithIntl } from '@/test/render'
 
 import { accountChanged, forgetAccount, useAccount, useOwnView, type SignedIn } from './account'
+import { setHideWaits } from './hide-memory'
+import { hideWaits } from './hide-waits'
 import type * as LibraryChange from './library-change'
 import { PrivateGames } from './private-games'
 
@@ -43,6 +45,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.clearAllMocks()
+  setHideWaits(null)
   act(() => forgetAccount())
 })
 
@@ -91,6 +94,28 @@ describe('PrivateGames', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('That did not work. Try again.')
     expect(toggle).not.toBeChecked()
     expect(announced).not.toHaveBeenCalled()
+  })
+
+  it('says here alone that "Hide now" is not saved yet, and showing them again takes its place', async () => {
+    setHideWaits('ana')
+    act(() => accountChanged({ ...ANA, hideFailed: true }))
+    renderWithIntl(<Setting />)
+    const toggle = screen.getByRole('switch', { name: LABEL })
+    expect(toggle).toBeChecked()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Not saved to your account yet. We’ll keep trying.',
+    )
+
+    // Not saved either: the press still waits.
+    fetching.mockRejectedValueOnce(new TypeError('offline'))
+    await userEvent.click(toggle)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(hideWaits()).toBe('ana')
+
+    fetching.mockResolvedValueOnce(Response.json({ ...ANA, hidePrivate: false, version: 13 }))
+    await userEvent.click(toggle)
+    await waitFor(() => expect(toggle).not.toBeChecked())
+    expect(hideWaits()).toBeNull()
   })
 
   it('is in Portuguese too', () => {

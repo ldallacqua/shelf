@@ -301,8 +301,8 @@ again on its next visit. Ratings are out of ten and time is in hours, as the rea
 
 | Method and path | Does |
 | --- | --- |
-| `GET /me` | Who is signed in: `{ "signedIn": true, "handle", "name", "shelfPublic" }`, or `{ "signedIn": false }` |
-| `PATCH /me` | Changes the name, the handle or whether the shelf is public: `{ "name"?, "handle"?, "shelfPublic"? }`. A taken handle answers 409 `handle-taken`; one that cannot be, 400 `handle-short`, `handle-long`, `handle-shape` or `handle-reserved`. |
+| `GET /me` | Who is signed in: `{ "signedIn": true, "handle", "name", "shelfPublic", "hidePrivate", "hiddenAt"?, "waiting", "holds" }`: `hiddenAt` is when it last pressed Hide now (milliseconds), `waiting` how many games have no status, `holds` whether any is `private` or `adult`. Or `{ "signedIn": false }` |
+| `PATCH /me` | Changes the name, the handle, whether the shelf is public, or whether private games are hidden from their own account: `{ "name"?, "handle"?, "shelfPublic"?, "hidePrivate"? }`. `"hideEverywhere": true` is Hide now: it hides them on every device and connected computer. A taken handle answers 409 `handle-taken`; one that cannot be, 400 `handle-short`, `handle-long`, `handle-shape` or `handle-reserved`. |
 | `GET /me/library`, `GET /me/games/{slug}`, `GET /me/keywords`, `GET /me/tags`, `GET /me/shelves` | One's own library, as the public files and reads give a public one, read fresh: what a private shelf's pages are filled from |
 | `GET /me/achievements/{slug}?locale=` | A game's achievements in one's own library, private games among them, as `GET /libraries/{key}/achievements/{slug}` gives a public one's, read fresh |
 | `GET /me/trophies/achievements?locale=&year=&q=&rarity=` | The trophy page's achievements in one's own library, private games among them ([spec 3.9](spec.md#39-trophy-wall-and-stats)): the figures worked out on the server, of all time or of `year`, of the games `q` matches, the vault kept to `rarity` (`ultra`, `very`, `rare`, `uncommon`, `common`, `most`); `hidden` is the same without adult games. Read fresh |
@@ -357,17 +357,19 @@ opens none of them. Scores are out of 100, by Steam app id; `null` is a game wit
 
 | Request | What it does |
 | --- | --- |
-| `POST /steam/connect` | `{ "computer" }`, its name. Answers `{ "code", "secret", "expiresIn", "interval" }`: the code to allow at `/connect?code=`, the secret to collect the answer with, and seconds. Thirty an hour from one address. |
+| `POST /steam/connect` | `{ "computer", "privateGames"? }`: its name, and whether it asks for private games too. Answers `{ "code", "secret", "expiresIn", "interval" }`: the code to allow at `/connect?code=`, the secret to collect the answer with, and seconds. Thirty an hour from one address. |
 | `POST /steam/connect/answer` | `{ "secret" }`. Answers `{ "state" }`: `waiting`, `refused`, `expired`, or `connected` with `key` and `account` (`name`, `handle`), once. |
 | `GET /steam/scores?since=` | `{ "version", "scores" }`, every game's score on each of its apps; `scores` is null when the library is still at version `since` |
 | `POST /steam/scores` | `{ "known", "changes": [{ "app", "was", "score" }] }`, up to 200, `known` being the version last read. A score is taken only if the game's is still `was`. Answers `scores` (what each of those games now has), `missing` (apps of no game in the library) and `version`, null when something else changed since `known`: read them all again. |
+| `GET /steam/private?since=` | `{ "version", "hide", "hiddenAt", "apps" }`: whether the account hides its private games from itself, when it last pressed Hide now, and every private app; `apps` is null when the library is still at version `since`. 403 `not-allowed` for a computer allowed scores alone. |
+| `POST /steam/private` | `{ "apps", "hide"? }`: up to 200 apps to make private, each heard once, and `"hide": true` for Hide now. Answers `hide` and `hiddenAt`. Nothing here makes a game public. |
 | `DELETE /steam/connection` | The computer disconnects itself |
 
 And the site's own side of it, with the session:
 
 | Request | What it does |
 | --- | --- |
-| `GET /me/steam/codes/{code}` | Which computer asks with that code: `{ "code", "computer" }`. 404 when it is unknown, over or answered. |
+| `GET /me/steam/codes/{code}` | Which computer asks with that code: `{ "code", "computer", "privateGames" }`. 404 when it is unknown, over or answered. |
 | `POST /me/steam/codes/{code}` | `{ "allow": true }` or `false`, once |
 | `GET /me/steam/computers` | The account's connected computers: `id`, `computer`, `connectedAt` and `lastUsedAt` (milliseconds) |
 | `DELETE /me/steam/computers/{id}` | Disconnects one, at once |

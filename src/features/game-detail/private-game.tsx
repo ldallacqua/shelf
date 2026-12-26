@@ -8,6 +8,7 @@ import { PrivateShelf } from '@/features/library/private-shelf'
 import { useShelf } from '@/features/library/shelf'
 import { factsAddress } from '@/features/library/shelf-address'
 import { loadMine } from '@/features/library/use-library'
+import { useAdult } from '@/features/library/use-preference'
 import { useAccount } from '@/features/owner/account'
 import { useLibraryChange } from '@/features/owner/library-change'
 import { GameAbove } from '@/features/library-beside/steps'
@@ -54,7 +55,11 @@ function MyGame({ slug, handle }: { slug: string; handle: string }) {
     }
   }, [slug, changed])
 
-  const game = own?.library.games.find((each) => each.slug === slug)
+  const [adultGames] = useAdult()
+  // An adult one, on a device that hides them, is not here either (spec 3.13).
+  const game = own?.library.games.find(
+    (each) => each.slug === slug && !(each.adult && adultGames === 'hidden'),
+  )
   usePageTitle(own?.facts ? game?.title : undefined, game?.private === true)
 
   if (failed) throw new Error('This game could not be read.')

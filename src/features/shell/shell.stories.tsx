@@ -30,7 +30,7 @@ const onTheSampleShelf = {
 
 /**
  * The header on every page, here on a shelf: its links, and a visitor's ways
- * in. At phone width the links, the ways in and the language fold into a menu.
+ * in. At phone width the links, the ways in, the theme and the language fold into a menu.
  */
 export const SiteHeader: Story = {
   render: () => <Header />,
@@ -38,9 +38,9 @@ export const SiteHeader: Story = {
 }
 
 /**
- * On a phone, its menu open: the shelf's links, a visitor's ways in and, last,
- * the other language, said in that language. The name keeps its place from
- * 22rem. Signed in, with Add, the row is the account mock's to show.
+ * On a phone, its menu open: the shelf's links, a visitor's ways in, the theme and,
+ * last, the other language, said in that language. The name keeps its place from
+ * 23rem. Signed in, with Add, the row is the account mock's to show.
  */
 export const SiteHeaderOnAPhone: Story = {
   globals: { viewport: { value: 'mobile1', isRotated: false } },
