@@ -4,6 +4,7 @@ import { DownloadIcon, FileUpIcon, PlusIcon, RefreshCwIcon, Trash2Icon, XIcon } 
 import { useFormatter, useNow, useTranslations } from 'next-intl'
 import {
   type FormEvent,
+  type KeyboardEvent,
   type MouseEvent,
   type RefObject,
   useCallback,
@@ -269,13 +270,21 @@ export function DownloadSourcesView({
     event.preventDefault()
     event.stopPropagation()
   }
+  // Held down, Enter would press what comes next, over and over.
+  const notHeld = (event: KeyboardEvent) => {
+    if (event.repeat && event.key === 'Enter') event.preventDefault()
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!busy && !nothingToAdd) onAdd()
   }
 
   return (
-    <section className="grid gap-5 border-t border-line pt-8" onClickCapture={notTwice}>
+    <section
+      className="grid gap-5 border-t border-line pt-8"
+      onClickCapture={notTwice}
+      onKeyDownCapture={notHeld}
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <SectionHead title={t('title')} scope="device" />
         <Button asChild size="sm" variant="ghost">
@@ -397,8 +406,11 @@ export function DownloadSourcesView({
   )
 }
 
-/** While `what` is being read: nothing at first, then that it goes on, and what has arrived. */
-function useSlow(what: string | undefined, counted: boolean): Slow | undefined {
+/**
+ * While `what` is being read: nothing at first, then that it goes on, and what has arrived. Of a Read all
+ * only whether a window waits is worth telling: how much of one source has come says little of them all.
+ */
+function useSlow(what: string | undefined, all: 'stops' | 'old' | undefined): Slow | undefined {
   const [slow, setSlow] = useState<Slow>()
   useEffect(() => {
     if (what === undefined) return
@@ -406,10 +418,10 @@ function useSlow(what: string | undefined, counted: boolean): Slow | undefined {
     let timer: ReturnType<typeof setTimeout>
     const look = async () => {
       // An app too old to say how much has arrived refuses, and the words do without.
-      const arrived = counted ? await sources.arrived().catch(() => null) : null
+      const arrived = all === 'old' ? null : await sources.arrived().catch(() => null)
       if (!current) return
-      setSlow({ arrived: arrived ?? undefined })
-      if (counted) timer = setTimeout(() => void look(), LOOK_EVERY)
+      setSlow({ arrived: (all && !arrived?.window ? null : arrived) ?? undefined })
+      if (all !== 'old') timer = setTimeout(() => void look(), LOOK_EVERY)
     }
     timer = setTimeout(() => void look(), SLOW_AFTER)
     return () => {
@@ -417,7 +429,7 @@ function useSlow(what: string | undefined, counted: boolean): Slow | undefined {
       clearTimeout(timer)
       setSlow(undefined)
     }
-  }, [what, counted])
+  }, [what, all])
   return slow
 }
 
@@ -443,13 +455,18 @@ function Sources() {
   const waitingFor = useRef(0)
   /** The address the page waits for, while it does. */
   const awaited = useRef<string>(undefined)
+  /** What the field holds now, for what comes late. */
+  const inField = useRef('')
+  useEffect(() => {
+    inField.current = address
+  }, [address])
   /** The page says it stopped waiting, which what comes late may replace. */
   const saidStopped = useRef(false)
   /** The Read all going is one this page began, and so will say how it ended. */
   const beganAll = useRef(false)
   const slow = useSlow(
     picking ? undefined : adding ? 'add' : (reading ?? (readingAll ? 'all' : undefined)),
-    !readingAll,
+    readingAll ? (canStopAll ? 'stops' : 'old') : undefined,
   )
 
   const say = useCallback((next: SourcesSaid | undefined) => {
@@ -565,7 +582,10 @@ function Sources() {
       const refusal = sourceRefusalOf(error)
       if (late()) {
         // The app's word that it stopped is no news; that it couldn't is.
-        if (saidStopped.current && refusal !== 'closed') refused(refusal)
+        if (saidStopped.current && refusal !== 'closed') {
+          refused(refusal)
+          setInvalid(inField.current === address)
+        }
         return
       }
       if (refusal === 'duplicate') await listAgain()

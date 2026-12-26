@@ -298,6 +298,7 @@ describe('download sources', () => {
       held?.reject('refused')
       expect(await screen.findByRole('alert')).toHaveTextContent(/answered without the file/)
       expect(screen.queryByText(/may still finish/)).not.toBeInTheDocument()
+      expect(field()).toBeInvalid()
     })
 
     it('ends the wait for an address asked for twice, when the first one arrives', async () => {
@@ -337,6 +338,20 @@ describe('download sources', () => {
       await startAdding()
       await pass(5100)
       expect(screen.getByRole('status')).toHaveTextContent(/A window is open for this address/)
+    })
+
+    it('says it of a Read all too, and never how much of one source is here', async () => {
+      kept = [SOURCE]
+      going = { done: 0, total: 1 }
+      arrived = { done: 470_710, total: null, window: false }
+      renderWithIntl(<DownloadSources />)
+      await screen.findByRole('button', { name: 'Reading 1 of 1…' })
+      await pass(6100)
+      expect(screen.getByRole('status')).toHaveTextContent(/^Still reading/)
+      expect(screen.queryByText(/so far/)).not.toBeInTheDocument()
+      arrived = { done: 0, total: null, window: true }
+      await pass(1100)
+      expect(screen.getByRole('status')).toHaveTextContent(/A window is open/)
     })
 
     it('stops reading one again, whose card is as it was', async () => {
