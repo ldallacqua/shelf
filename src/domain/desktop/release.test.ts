@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { installerIn } from './release'
+import { installerFile, installerIn } from './release'
 
 const URL_0_18 =
   'https://github.com/ldallacqua/shelf/releases/download/desktop-v0.18.0/Shelf_0.18.0_x64-setup.exe'
@@ -16,6 +16,13 @@ const latest = (url: unknown) => ({
 describe('the installer a download button leads to', () => {
   it('is the 64-bit Windows installer the newest release names, with its version', () => {
     expect(installerIn(latest(URL_0_18))).toEqual({ url: URL_0_18, version: '0.18.0' })
+  })
+
+  it('is the one published under the new name, which a browser and GitHub both keep as it is', () => {
+    const file = installerFile('0.20.0')
+    expect(encodeURIComponent(file)).toBe(file)
+    const url = `https://github.com/ldallacqua/shelf/releases/download/desktop-v0.20.0/${file}`
+    expect(installerIn({ ...latest(url), version: '0.20.0' })).toEqual({ url, version: '0.20.0' })
   })
 
   it('is nothing for a file that is not a release’s description', () => {
