@@ -72,21 +72,9 @@ const ask = () => {
   return asking
 }
 
-const signedIn = ({
-  handle,
-  name,
-  image,
-  shelfPublic,
-  hidePrivate,
-  waiting,
-}: Omit<SignedIn, 'status'>): SignedIn => ({
+const signedIn = (account: Omit<SignedIn, 'status'>): SignedIn => ({
+  ...account,
   status: 'signed-in',
-  handle,
-  name,
-  shelfPublic,
-  ...(image ? { image } : {}),
-  ...(hidePrivate ? { hidePrivate } : {}),
-  ...(waiting === undefined ? {} : { waiting }),
 })
 
 const current = (): AccountState => {

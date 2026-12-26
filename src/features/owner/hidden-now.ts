@@ -12,19 +12,11 @@ import { useAccount } from './account'
 const slugs = new Set<string>()
 const listeners = new Set<() => void>()
 
-const changed = () => {
-  for (const listener of [...listeners]) listener()
-}
-
-/** This game of my own was just made private. */
-export const madePrivate = (slug: string): void => {
-  slugs.add(slug)
-  changed()
-}
-
-/** It no longer is. */
-export const madePublic = (slug: string): void => {
-  if (slugs.delete(slug)) changed()
+/** This game of my own was just made private, or no longer is. */
+export const setPrivateNow = (slug: string, isPrivate: boolean): void => {
+  if (isPrivate) slugs.add(slug)
+  else slugs.delete(slug)
+  listeners.forEach((listener) => listener())
 }
 
 const subscribe = (listener: () => void) => {

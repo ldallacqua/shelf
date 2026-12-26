@@ -29,7 +29,7 @@ import { gameHref, libraryHref } from '@/features/library/shelf-address'
 import { forgetHandedOver } from '@/features/library-beside/store'
 import { useAccount } from '@/features/owner/account'
 import { DayField, SavedRating, TagsField, today } from '@/features/owner/fields'
-import { madePrivate, madePublic } from '@/features/owner/hidden-now'
+import { setPrivateNow } from '@/features/owner/hidden-now'
 import { announceChange, useLibraryChange } from '@/features/owner/library-change'
 import { StoresField } from '@/features/owner/stores-field'
 import { notify } from '@/features/shell/notices'
@@ -354,7 +354,7 @@ export function MineEditor({
               notify({ message: errors(`errors.${back.reason}`) })
               return
             }
-            madePublic(slug)
+            setPrivateNow(slug, false)
             announceChange({ version: back.value.version })
             notify({ message: t('noLongerPrivate') })
             router.refresh()
@@ -363,7 +363,7 @@ export function MineEditor({
       ],
     })
     // Neither its page, kept by the router for Back, nor the list beside it shows it again.
-    madePrivate(slug)
+    setPrivateNow(slug, true)
     forgetHandedOver()
     announceChange({ version: result.value.version })
     if (onRemoved) onRemoved()
@@ -655,7 +655,7 @@ export function MineEditor({
                   return
                 }
                 void update({ private: next }, { private: next }).then((saved) => {
-                  if (saved) (next ? madePrivate : madePublic)(slug)
+                  if (saved) setPrivateNow(slug, next)
                 })
               }}
             />
