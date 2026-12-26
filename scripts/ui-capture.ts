@@ -197,6 +197,14 @@ const WAITING_UPDATE = {
   update_ready: { version: '0.21.0' },
   downloads_now: [],
 }
+/** The account's menu, open, with the installed version as its last line. */
+const openAccountMenu = async (page: Page) => {
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /, (your account|sua conta)$/ })
+    .click()
+  await page.getByRole('menuitem', { name: /^(App version|Versão do app) / }).waitFor()
+}
 const updateScenes: Scene[] = [
   { name: 'rest', answers: { updates_now: { ...ON_THIS, state: 'rest' }, update_ready: null } },
   {
@@ -220,6 +228,13 @@ const updateScenes: Scene[] = [
   },
   { name: 'waiting', answers: WAITING_UPDATE, act: restart },
   { name: 'failed', answers: { ...WAITING_UPDATE, install_update: null }, act: restart },
+  // Nothing answers `updates_now`, as in an app before 0.20.0, which still says its version.
+  { name: 'old', answers: { desktop_info: { version: '0.19.1' }, update_ready: null } },
+  {
+    name: 'account-menu',
+    answers: { updates_now: { ...ON_THIS, state: 'rest' }, update_ready: null },
+    act: openAccountMenu,
+  },
 ]
 
 /** A source the faked app reads for ever, past the moment the page says it is slow. */
@@ -532,7 +547,14 @@ const screens: Screen[] = [
   { name: 'trophies', path: `${SHELF}/trophies` },
   { name: 'downloads', path: '/downloads' },
   { name: 'welcome', path: '/welcome', app: true },
-  { name: 'updates', path: '/settings/app', who: 'owner', app: true, scenes: updateScenes },
+  {
+    name: 'updates',
+    path: '/settings/app',
+    who: 'owner',
+    app: true,
+    answers: { desktop_info: { version: '0.20.0' } },
+    scenes: updateScenes,
+  },
   {
     name: 'sources',
     path: '/settings/download-sources',

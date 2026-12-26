@@ -3,6 +3,7 @@
 import { LibraryBigIcon, LogOutIcon, SettingsIcon, UserRoundIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
+import { useAppVersion } from '@/features/desktop/in-app-header-later'
 import { libraryHref } from '@/features/library/shelf-address'
 import { Link, useRouter } from '@/i18n/navigation'
 import { Button } from '@/ui/button'
@@ -28,13 +29,15 @@ const GHOST = 'ghost size-10 flex-none rounded-control pointer-coarse:size-11'
  * the phone's menu on a narrow screen. While the browser is asking who is
  * signed in, a ghost the size of the button, so nothing moves. Built ahead
  * for a visitor, it swaps the ways in for that ghost before the first paint
- * where the browser has signed in.
+ * where the browser has signed in. In Shelf for Windows the menu ends with the
+ * version that is installed.
  */
 export function AccountMenu() {
   const t = useTranslations('Account')
   const library = useTranslations('Library')
   const account = useAccount()
   const router = useRouter()
+  const appVersion = useAppVersion()
 
   if (account.status === 'checking') {
     return <span className={GHOST} />
@@ -93,6 +96,15 @@ export function AccountMenu() {
           <LogOutIcon aria-hidden="true" />
           {t('signOut')}
         </DropdownMenuItem>
+        {/* Last, so that coming late it moves nothing above it; a link, as arrow keys pass over plain text. */}
+        {appVersion ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="text-muted tabular-nums">
+              <Link href="/settings/app">{appVersion}</Link>
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -100,6 +100,8 @@ fn update_line(app: &AppHandle, text: String) {
 
 pub fn add(app: &AppHandle) -> Result<()> {
     let words = words();
+    // The version too, for when no page can open to say it (Settings, and the account's menu).
+    let tooltip = format!("Save State {}", app.package_info().version);
     let open = MenuItem::with_id(app, OPEN, words.open, true, None::<&str>)?;
     let starting = CheckMenuItem::with_id(
         app,
@@ -120,7 +122,7 @@ pub fn add(app: &AppHandle) -> Result<()> {
     });
     let toggled = starting.clone();
     let mut tray = TrayIconBuilder::with_id("shelf")
-        .tooltip("Save State")
+        .tooltip(tooltip)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {

@@ -225,11 +225,12 @@
     }
   },
   "AppSettings": {
+    "menuVersion": "Versão do app {version}",
     "group": "Save State para Windows",
     "pages": {
       "app": {
         "title": "App",
-        "description": "Atualizações, abrir com o Windows e o nome deste computador"
+        "description": "Versão, atualizações, abrir com o Windows e o nome deste computador"
       },
       "download-sources": {
         "title": "Fontes de download",

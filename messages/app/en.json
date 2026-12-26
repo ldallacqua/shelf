@@ -225,11 +225,12 @@
     }
   },
   "AppSettings": {
+    "menuVersion": "App version {version}",
     "group": "Save State for Windows",
     "pages": {
       "app": {
         "title": "App",
-        "description": "Updates, starting with Windows, and this computer’s name"
+        "description": "Version, updates, starting with Windows, and this computer’s name"
       },
       "download-sources": {
         "title": "Download sources",
