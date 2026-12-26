@@ -19,9 +19,14 @@ describe('the installer a download button leads to', () => {
   })
 
   it('is the one published under the new name, which a browser and GitHub both keep as it is', () => {
-    const file = installerFile('0.20.0')
+    const file = installerFile('0.20.1')
     expect(encodeURIComponent(file)).toBe(file)
-    const url = `https://github.com/ldallacqua/shelf/releases/download/desktop-v0.20.0/${file}`
+    const url = `https://github.com/ldallacqua/save-state/releases/download/desktop-v0.20.1/${file}`
+    expect(installerIn({ ...latest(url), version: '0.20.1' })).toEqual({ url, version: '0.20.1' })
+  })
+
+  it('is still found in a release made under the repository’s former name', () => {
+    const url = `https://github.com/ldallacqua/shelf/releases/download/desktop-v0.20.0/${installerFile('0.20.0')}`
     expect(installerIn({ ...latest(url), version: '0.20.0' })).toEqual({ url, version: '0.20.0' })
   })
 
@@ -35,6 +40,8 @@ describe('the installer a download button leads to', () => {
   it('is never an address outside this repository’s releases', () => {
     for (const elsewhere of [
       'https://example.com/Shelf_0.18.0_x64-setup.exe',
+      'https://github.com/someone/save-state/releases/download/desktop-v0.18.0/Shelf_0.18.0_x64-setup.exe',
+      'https://github.com/ldallacqua/save-state-old/releases/download/desktop-v0.18.0/Shelf_0.18.0_x64-setup.exe',
       'https://github.com/someone/shelf/releases/download/desktop-v0.18.0/Shelf_0.18.0_x64-setup.exe',
       'http://github.com/ldallacqua/shelf/releases/download/desktop-v0.18.0/Shelf_0.18.0_x64-setup.exe',
       `${URL_0_18}?then=https://example.com`,

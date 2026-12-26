@@ -6,7 +6,7 @@
 - **Decides:** how Shelf for Windows finds a game's saves, keeps their history, and carries them between
   my computers through a place of my own, for games no store carries saves for, and what Shelf's server
   never does along the way
-- **Issue:** [#151](https://github.com/ldallacqua/shelf/issues/151), which has the research this starts
+- **Issue:** [#151](https://github.com/ldallacqua/save-state/issues/151), which has the research this starts
   from and the phases
 
 ## Context

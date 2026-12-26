@@ -38,7 +38,7 @@ describe('GET /api/desktop/windows', () => {
       const response = await GET()
       expect(response.status).toBe(302)
       expect(response.headers.get('Location')).toBe(
-        'https://github.com/ldallacqua/shelf/releases/latest',
+        'https://github.com/ldallacqua/save-state/releases/latest',
       )
       vi.restoreAllMocks()
     }

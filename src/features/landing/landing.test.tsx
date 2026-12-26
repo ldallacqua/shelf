@@ -119,7 +119,7 @@ describe('the landing page', () => {
     for (const link of downloads) expect(link).toHaveAttribute('href', DOWNLOAD_WINDOWS)
     expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
       'href',
-      'https://github.com/ldallacqua/shelf/releases',
+      'https://github.com/ldallacqua/save-state/releases',
     )
   })
 

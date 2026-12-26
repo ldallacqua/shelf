@@ -26,7 +26,7 @@ axe-core found two rules, both in `library/sort-menu` and both false positives (
 checks for this screen, and both fail. Shift+Tab under the sticky header breaks 2.4.11 (finding 2). The phone's
 toolbar, last on screen but first in the DOM, makes the Tab order jump (finding 19). It also hides list rows
 (finding 2) and takes the shelf's whole height at 400% zoom (finding 1). Shell findings already in
-[#217](https://github.com/ldallacqua/shelf/issues/217) aren't repeated. The skip link's 32x16 in every `facts.json`
+[#217](https://github.com/ldallacqua/save-state/issues/217) aren't repeated. The skip link's 32x16 in every `facts.json`
 is #217's finding 1.
 
 ## Findings

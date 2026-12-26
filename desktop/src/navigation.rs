@@ -223,7 +223,7 @@ mod tests {
             Decision::Browser
         );
         assert_eq!(
-            decide_for("https://github.com/ldallacqua/shelf"),
+            decide_for("https://github.com/ldallacqua/save-state"),
             Decision::Browser
         );
     }

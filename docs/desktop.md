@@ -20,7 +20,7 @@ steps it is built in.
 ## 1. Using it
 
 1. **Install it** from `Save-State_<version>_x64-setup.exe` (`Shelf_…` until 0.19.0), on
-   [this repository's latest release](https://github.com/ldallacqua/shelf/releases/latest).
+   [this repository's latest release](https://github.com/ldallacqua/save-state/releases/latest).
    Windows warns the first time, since the installer is not signed (ADR 005): **More info**,
    then **Run anyway**. Then press **Install**: it installs for this
    Windows account only and without administrator, in the folder it names unless you change it, and Save State opens.
@@ -375,7 +375,7 @@ the sample's 230 games, Bloodborne and two whose Steam apps this computer has in
       `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, names in `.env.example`), the public half in
       `tauri.conf.json`. The owner keeps a copy of the private half elsewhere.
 - [x] Tauri's updater (`tauri-plugin-updater`), reading
-      `https://github.com/ldallacqua/shelf/releases/latest/download/latest.json`, installing in
+      `https://github.com/ldallacqua/save-state/releases/latest/download/latest.json`, installing in
       the installer's passive mode.
 - [x] The splash: a small window of the app's own, first at every start. It opens Save State in the
       main window, unseen until its page is there, and closes. Save State not answering: it says so,
@@ -584,7 +584,7 @@ ADR 008's phase 5; spec 7.12.
 
 **Done when** the owner has carried a game's progress between two PCs through OneDrive or Google Drive.
 Next: S3-compatible storage, an access key pasted for one bucket; and taking a game's history along when
-the place changes, from a service too ([issue 170](https://github.com/ldallacqua/shelf/issues/170)).
+the place changes, from a service too ([issue 170](https://github.com/ldallacqua/save-state/issues/170)).
 
 ### Later
 

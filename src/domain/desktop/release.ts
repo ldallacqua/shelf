@@ -5,7 +5,13 @@
  * page built ahead never names a version that a later release has replaced.
  */
 
-export const REPOSITORY = 'ldallacqua/shelf'
+export const REPOSITORY = 'ldallacqua/save-state'
+
+/**
+ * What it was called until 26 Dec 2026 (ADR 011). GitHub sends its addresses on to this one, and the
+ * releases up to 0.20.0 name it in their `latest.json`, so an installer there is still ours.
+ */
+const FORMER_REPOSITORY = 'ldallacqua/shelf'
 
 /** The address a download button links to: this site's, which sends the browser on. */
 export const DOWNLOAD_WINDOWS = '/api/desktop/windows'
@@ -24,7 +30,7 @@ export const RELEASES_PAGE = `https://github.com/${REPOSITORY}/releases`
 export const installerFile = (version: string) => `Save-State_${version}_x64-setup.exe`
 
 const INSTALLER = new RegExp(
-  `^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/releases/download/desktop-v[0-9][0-9.]*/[A-Za-z0-9._-]+_x64-setup\\.exe$`,
+  `^https://github\\.com/(?:${REPOSITORY}|${FORMER_REPOSITORY})/releases/download/desktop-v[0-9][0-9.]*/[A-Za-z0-9._-]+_x64-setup\\.exe$`,
 )
 
 /**
