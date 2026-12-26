@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { SteamLinkAnswer } from '@/domain/library/adding'
 import type { Db } from '@/server/db/client'
-import { games, vocab } from '@/server/db/schema'
+import { entries, games, vocab } from '@/server/db/schema'
 import { createIgdbApi } from '@/server/igdb/api'
 import { createIgdbClient, memoryTokenStore } from '@/server/igdb/client'
 import { readLibrary } from '@/server/library/read'
@@ -203,6 +203,24 @@ describe('adding from a Steam link', () => {
       copies: [{ platformId: PC, format: 'digital' }],
     })
     expect(again.undo).toMatchObject({ newEntry: false, copyIds: [] })
+  })
+
+  it('says nothing of a game I hide from myself, and keeps it hidden (spec 11.1)', async () => {
+    const first = await forAccount(mine).add({ appId: GAME, status: 'backlog', copies: [] })
+    await db.update(entries).set({ isPrivate: true }).where(eq(entries.id, first.undo.entryId))
+    const hiding = forAccount(mine, { hidePrivate: true })
+    expect(gameOf(await hiding.read(GAME)).onShelf).toBeUndefined()
+    const again = await hiding.add({
+      appId: GAME,
+      status: 'backlog',
+      copies: [{ platformId: PC, format: 'digital' }],
+    })
+    expect(again).toMatchObject({
+      quiet: true,
+      undo: { entryId: first.undo.entryId, newEntry: false },
+    })
+    const [entry] = await db.select().from(entries).where(eq(entries.id, first.undo.entryId))
+    expect(entry?.isPrivate).toBe(true)
   })
 
   it('brings a game up to date when its link is pasted again, and tells its shelves', async () => {

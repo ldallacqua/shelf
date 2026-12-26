@@ -20,7 +20,13 @@ import { MAX_LISTED } from '@/domain/sync/link'
 import type { Evidence } from '@/domain/sync/sources'
 import type { Db, Executor } from '@/server/db/client'
 import { copies, entries, platformLinks, sourceItems } from '@/server/db/schema'
-import { countAchievements, forgetOtherProgress, shelvedApps } from '@/server/sync/achievements'
+import {
+  countAchievements,
+  forgetOtherProgress,
+  seenByOwner,
+  shelvedApps,
+  type Own,
+} from '@/server/sync/achievements'
 
 /**
  * The sync's own rows (ADR 003, decision 3): each account's links to its
@@ -399,7 +405,11 @@ export const confirmItems = async (
  * for the Switch and the Switch 2, counts once: on the shelf by its copy,
  * waiting by the record it was matched to. What is left out counts by item.
  */
-export const countItems = async (db: Executor, link: Link): Promise<ItemCounts> => {
+export const countItems = async (
+  db: Executor,
+  link: Link,
+  { hidePrivate = false }: Own = {},
+): Promise<ItemCounts> => {
   const game = sql`case when ${sourceItems.decision} in ('pending', 'copy')
     then coalesce(${sourceItems.copyId}, 'game:' || ${sourceItems.igdbId}, ${sourceItems.id})
     else ${sourceItems.id} end`
@@ -411,7 +421,7 @@ export const countItems = async (db: Executor, link: Link): Promise<ItemCounts> 
       unseen: sql<number>`count(distinct case when ${sourceItems.lastSeenAt} < ${link.readAt ?? 0} then ${game} end)`,
     })
     .from(sourceItems)
-    .where(ofSource(link.userId, link.source))
+    .where(and(ofSource(link.userId, link.source), seenByOwner(hidePrivate)))
     .groupBy(sql`1, 2`)
   // The games it fed that still wait for me to place them, each once; not one I archived.
   const [waiting] = await db
@@ -424,6 +434,7 @@ export const countItems = async (db: Executor, link: Link): Promise<ItemCounts> 
         ofSource(link.userId, link.source),
         eq(entries.status, 'unsorted'),
         isNull(entries.archivedAt),
+        seenByOwner(hidePrivate),
       ),
     )
   const counts: ItemCounts = {
@@ -442,7 +453,7 @@ export const countItems = async (db: Executor, link: Link): Promise<ItemCounts> 
   return counts
 }
 
-export const viewOf = async (db: Executor, link: Link): Promise<LinkView> => ({
+export const viewOf = async (db: Executor, link: Link, own: Own = {}): Promise<LinkView> => ({
   source: link.source,
   externalId: link.externalId,
   name: link.name,
@@ -451,11 +462,11 @@ export const viewOf = async (db: Executor, link: Link): Promise<LinkView> => ({
   readAt: link.readAt,
   syncedAt: link.syncedAt,
   problem: link.problem,
-  counts: await countItems(db, link),
+  counts: await countItems(db, link, own),
   ...(isAchievementProvider(link.source)
     ? {
         achievements: countAchievements(
-          await shelvedApps(db, link.userId, link.source),
+          await shelvedApps(db, link.userId, link.source, own),
           link.externalId,
         ),
       }
@@ -467,7 +478,12 @@ export const viewOf = async (db: Executor, link: Link): Promise<LinkView> => ({
  * for me start with the ones Shelf matched, which need only how I own
  * them, before the ones it could not find.
  */
-export const listItems = (db: Executor, link: Link, list: ItemList) => {
+export const listItems = (
+  db: Executor,
+  link: Link,
+  list: ItemList,
+  { hidePrivate = false }: Own = {},
+) => {
   const where =
     list === 'needs-you'
       ? eq(sourceItems.decision, 'pending')
@@ -477,7 +493,7 @@ export const listItems = (db: Executor, link: Link, list: ItemList) => {
   return db
     .select()
     .from(sourceItems)
-    .where(and(ofSource(link.userId, link.source), where))
+    .where(and(ofSource(link.userId, link.source), where, seenByOwner(hidePrivate)))
     .orderBy(
       ...(list === 'needs-you' ? [sql`${sourceItems.igdbId} is null`] : []),
       sql`${sourceItems.minutes} desc`,

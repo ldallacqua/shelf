@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { Db } from '@/server/db/client'
-import { copies, entryVersions, games } from '@/server/db/schema'
+import { copies, entries, entryVersions, games } from '@/server/db/schema'
 import { createIgdbApi } from '@/server/igdb/api'
 import { createIgdbClient, memoryTokenStore } from '@/server/igdb/client'
 import { readLibrary } from '@/server/library/read'
@@ -352,5 +352,82 @@ describe('adding to a library of one’s own (ADR 004)', () => {
     expect((await readLibrary(db, sample)).games.some((game) => game.slug === 'half-life')).toBe(
       true,
     )
+  })
+})
+
+describe('a game its own account hides from itself (spec 11.1)', () => {
+  let me: string
+  let hiding: ReturnType<ReturnType<typeof createAdding>>
+  let entryId: string
+
+  const skyrimOf = async () =>
+    (await hiding.search('Skyrim')).results.find((result) => result.igdbId === SKYRIM)
+  const copiesOf = async () =>
+    (await db.select().from(copies).where(eq(copies.entryId, entryId))).map((copy) => [
+      copy.platformId,
+      copy.format,
+    ])
+
+  beforeEach(async () => {
+    me = await createTestAccount(db, 'hides')
+    hiding = forLibrary(me, { hidePrivate: true })
+    const added = await forLibrary(me).add({
+      igdbId: SKYRIM,
+      status: 'completed',
+      copies: [{ platformId: PC, format: 'digital' }],
+    })
+    entryId = added.undo.entryId
+    await db.update(entries).set({ isPrivate: true }).where(eq(entries.id, entryId))
+  })
+
+  it('is found as any game I do not have, archived or not, typed or pasted', async () => {
+    expect((await skyrimOf())?.onShelf).toBeUndefined()
+    const [line] = (await hiding.match(parseList('The Elder Scrolls V: Skyrim'))).lines
+    expect(line?.candidates.every((candidate) => candidate.onShelf === undefined)).toBe(true)
+    await db.update(entries).set({ archivedAt: 1 }).where(eq(entries.id, entryId))
+    expect((await skyrimOf())?.onShelf).toBeUndefined()
+    // With the setting off, it is marked as before.
+    const shown = await forLibrary(me).search('Skyrim')
+    expect(shown.results.find((result) => result.igdbId === SKYRIM)?.onShelf).toBeDefined()
+  })
+
+  it('is not named as the game it is, nor as a relative of another version', async () => {
+    expect((await hiding.grouping(SKYRIM)).action).toBe('new')
+    expect((await hiding.grouping(SKYRIM_SWITCH)).action).toBe('new')
+    expect((await forLibrary(me).grouping(SKYRIM_SWITCH)).action).toBe('join')
+  })
+
+  it('takes the copies it lacked when added again, stays hidden, and says only that it is saved', async () => {
+    const added = await hiding.add({
+      igdbId: SKYRIM,
+      status: 'backlog',
+      copies: [
+        { platformId: PC, format: 'digital' },
+        { platformId: SWITCH, format: 'physical' },
+      ],
+    })
+    expect(added).toMatchObject({ quiet: true, undo: { entryId, newEntry: false } })
+    const [entry] = await db.select().from(entries).where(eq(entries.id, entryId))
+    expect(entry).toMatchObject({ isPrivate: true, status: 'completed' })
+    expect(await copiesOf()).toEqual([
+      [PC, 'digital'],
+      [SWITCH, 'physical'],
+    ])
+    await hiding.undo(added.undo)
+    expect(await copiesOf()).toEqual([[PC, 'digital']])
+  })
+
+  it('says so for that game alone in a list', async () => {
+    const { results } = await hiding.addMany([
+      { igdbId: SKYRIM, status: 'backlog', copies: [] },
+      { igdbId: HALF_LIFE, status: 'backlog', copies: [] },
+    ])
+    expect(results.map((result) => result.ok && result.value.quiet)).toEqual([true, undefined])
+  })
+
+  it('takes in a game I say it is, quietly', async () => {
+    const wrong = await hiding.add({ igdbId: HALF_LIFE, status: 'playing', copies: [] })
+    const done = await hiding.rematch(wrong.undo.entryId, SKYRIM)
+    expect(done).toMatchObject({ entryId, merged: true, quiet: true })
   })
 })

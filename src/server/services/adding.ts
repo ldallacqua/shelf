@@ -91,14 +91,26 @@ export type AddingDeps = RecordsDeps
 export const createAdding = (deps: AddingDeps) => {
   // One per server, for every library: it keeps IGDB's list of platforms.
   const records = createRecords(deps)
-  return (libraryId: string) => forLibrary(libraryId, { db: deps.db, api: deps.igdb, records })
+  return (libraryId: string, own: Own = {}) =>
+    forLibrary(libraryId, { db: deps.db, api: deps.igdb, records }, own)
 }
+
+/** Whether its private games are kept from its own account too (spec 11.1). */
+type Own = { hidePrivate?: boolean }
 
 type LibraryDeps = { db: Db; api: IgdbApi; records: Records }
 
-const forLibrary = (libraryId: string, { db, api, records }: LibraryDeps) => {
+const forLibrary = (
+  libraryId: string,
+  { db, api, records }: LibraryDeps,
+  { hidePrivate = false }: Own,
+) => {
   const { allPlatforms, namesOf, fetchRecords } = records
-  /** Each linked IGDB record's entry, and each entry's address and title, in this library. */
+  /**
+   * Each linked IGDB record's entry, and each entry's address and title, in this library. A game
+   * its account hides from itself is in none of them, only in `hidden`, by its IGDB records: what
+   * is on the shelf is what the account sees there, and nothing else is ever named.
+   */
   const shelfIndex = async () => {
     const [linked, primaries] = await Promise.all([
       readLinkedMembers(db, libraryId),
@@ -108,24 +120,36 @@ const forLibrary = (libraryId: string, { db, api, records }: LibraryDeps) => {
           slug: games.slug,
           title: games.title,
           archivedAt: entries.archivedAt,
+          isPrivate: entries.isPrivate,
         })
         .from(entryVersions)
         .innerJoin(games, eq(games.id, entryVersions.gameId))
         .innerJoin(entries, eq(entries.id, entryVersions.entryId))
         .where(and(eq(entryVersions.relation, 'primary'), eq(entryVersions.userId, libraryId))),
     ])
-    const onShelf = new Map(
-      primaries.map((row): [string, OnShelf] => [
-        row.entryId,
-        {
-          slug: row.slug,
-          title: row.title,
-          ...(row.archivedAt === null ? {} : { archived: row.entryId }),
-        },
-      ]),
+    const unseen = new Set(
+      primaries.flatMap((row) => (hidePrivate && row.isPrivate ? [row.entryId] : [])),
     )
-    const byIgdbId = new Map(linked.map((member) => [member.igdbId, member.entryId]))
-    return { linked, entries: onShelf, byIgdbId }
+    const seen = linked.filter((member) => !unseen.has(member.entryId))
+    const onShelf = new Map(
+      primaries
+        .filter((row) => !unseen.has(row.entryId))
+        .map((row): [string, OnShelf] => [
+          row.entryId,
+          {
+            slug: row.slug,
+            title: row.title,
+            ...(row.archivedAt === null ? {} : { archived: row.entryId }),
+          },
+        ]),
+    )
+    const byIgdbId = new Map(seen.map((member) => [member.igdbId, member.entryId]))
+    const hidden = new Map(
+      linked.flatMap((member) =>
+        unseen.has(member.entryId) ? [[member.igdbId, member.entryId] as const] : [],
+      ),
+    )
+    return { linked: seen, entries: onShelf, byIgdbId, hidden }
   }
 
   const habits = async (): Promise<Habits> => {
@@ -264,7 +288,11 @@ const forLibrary = (libraryId: string, { db, api, records }: LibraryDeps) => {
     if (!data) throw new LibraryError('not-found', 'IGDB has no game with that id')
     const lineage = fetched.lineages.get(input.igdbId) ?? []
     const index = await shelfIndex()
-    const proposal = proposeGrouping({ igdbId: input.igdbId, lineage }, index.linked)
+    // A game I hide from myself is still the one I have: it takes the copies, and stays hidden.
+    const hidden = index.hidden.get(input.igdbId)
+    const proposal = hidden
+      ? ({ action: 'already', entryId: hidden } as const)
+      : proposeGrouping({ igdbId: input.igdbId, lineage }, index.linked)
     const { all } = fetched
 
     const platformIds = new Set([...data.platforms, ...input.copies.map((copy) => copy.platformId)])
@@ -333,6 +361,7 @@ const forLibrary = (libraryId: string, { db, api, records }: LibraryDeps) => {
       title: entry?.title ?? data.title,
       version: await readVersion(db, libraryId),
       undo: added,
+      ...(hidden ? { quiet: true } : {}),
     }
   }
 
@@ -401,10 +430,14 @@ const forLibrary = (libraryId: string, { db, api, records }: LibraryDeps) => {
     if (!data) throw new LibraryError('not-found', 'IGDB has no game with that id')
     const lineage = fetched.lineages.get(igdbId) ?? []
     // The entry's own records are the wrong game's: they draw nothing to them.
-    const others = (await readLinkedMembers(db, libraryId)).filter(
-      (member) => member.entryId !== entryId,
-    )
-    const proposal = proposeGrouping({ igdbId, lineage }, others)
+    const index = await shelfIndex()
+    const others = index.linked.filter((member) => member.entryId !== entryId)
+    // One I hide from myself takes only the very same game: a library has it once.
+    const held = index.hidden.get(igdbId)
+    const hidden = held === entryId ? undefined : held
+    const proposal = hidden
+      ? ({ action: 'already', entryId: hidden } as const)
+      : proposeGrouping({ igdbId, lineage }, others)
     const into: RematchInto | undefined =
       proposal.action === 'already'
         ? { entryId: proposal.entryId }
@@ -435,6 +468,7 @@ const forLibrary = (libraryId: string, { db, api, records }: LibraryDeps) => {
       slug: shown?.slug ?? data.slug,
       title: shown?.title ?? data.title,
       merged: done.merged,
+      ...(hidden ? { quiet: true } : {}),
     }
   }
 
@@ -447,6 +481,7 @@ let shared: ReturnType<typeof createAdding> | undefined
 const adding = (account: Account) =>
   (shared ??= createAdding({ db: database(), igdb: igdb(), readArt: (id) => readCoverArt(id) }))(
     account.id,
+    account,
   )
 
 const searchText = z.string().trim().min(MIN_SEARCH).max(MAX_SEARCH)

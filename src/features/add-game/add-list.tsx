@@ -40,7 +40,8 @@ import { BringBack } from './bring-back'
 import { addGames, matchLines, type NewGame } from './list-client'
 
 /** What a list added: how many, what Undo takes back, and the library's version after. */
-export type AddedMany = { count: number; undo: Added[]; version: number }
+/** `quiet` when my own library does not show one of them (spec 11.1): the count would not add up. */
+export type AddedMany = { count: number; undo: Added[]; version: number; quiet: boolean }
 
 type Row = {
   /** Its place in the list, from 0. */
@@ -278,6 +279,7 @@ export function AddList({ onAdded }: AddListProps) {
     const added: Added[] = []
     const failed = new Map<number, Refusal['reason']>()
     let version = 0
+    let quiet = false
     for (let at = 0; at < chosen.length; at += ADD_STEP) {
       const step = chosen.slice(at, at + ADD_STEP)
       const answer = await addGames(step.map(toNewGame))
@@ -287,13 +289,17 @@ export function AddList({ onAdded }: AddListProps) {
         break
       }
       answer.value.results.forEach((result, index) => {
-        if (result.added) added.push(result.undo)
-        else failed.set(step[index]!.key, result.error)
+        if (result.added) {
+          added.push(result.undo)
+          quiet ||= result.quiet === true
+        } else failed.set(step[index]!.key, result.error)
       })
       version = answer.value.version
       setStage({ kind: 'adding', done: at + step.length, total: chosen.length })
     }
-    if (added.length > 0) onAdded({ count: added.length, undo: added, version }, failed.size === 0)
+    if (added.length > 0) {
+      onAdded({ count: added.length, undo: added, version, quiet }, failed.size === 0)
+    }
     if (failed.size === 0) {
       setText('')
       setRows([])

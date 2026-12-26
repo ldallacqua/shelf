@@ -48,6 +48,7 @@ import {
   saveDefinitions,
   saveProgress,
   shelvedApps,
+  type Own,
   type App,
 } from '@/server/sync/achievements'
 import { readLink } from '@/server/sync/memory'
@@ -346,6 +347,7 @@ const forLibrary = (
   const step = async (
     provider: AchievementProvider,
     now = Date.now(),
+    own: Own = {},
   ): Promise<AchievementStep> => {
     const link = await readLink(db, libraryId, provider)
     if (!link) throw new LibraryError('not-found', `This shelf is not linked to ${provider}`)
@@ -379,7 +381,11 @@ const forLibrary = (
     return {
       read,
       remaining: dueOf(apps, link.externalId, now).length,
-      counts: countAchievements(apps, link.externalId),
+      // What the account is shown counts none it hides from itself; every game is still read.
+      counts: countAchievements(
+        own.hidePrivate ? await shelvedApps(db, libraryId, provider, own) : apps,
+        link.externalId,
+      ),
       problem,
     }
   }
@@ -477,7 +483,7 @@ export const readMyAchievements = (source: unknown) => {
   if (!isAchievementProvider(source)) return invalid()
   return forAccount(async (account) => {
     await spend(account, 'achievements')
-    const step = await achievementsFor(account.id).step(source)
+    const step = await achievementsFor(account.id).step(source, Date.now(), account)
     if (step.read > 0) revalidateTag(achievementsTag(account.id), { expire: 0 })
     return step
   }, true)

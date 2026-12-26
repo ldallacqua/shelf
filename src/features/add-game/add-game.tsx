@@ -29,7 +29,8 @@ type AddGameProps = {
 /**
  * Adding games (spec 4), for the owner: the dialog the Add button, `A` and
  * the empty library open. One game, or a pasted list. After an add the
- * library moves to the new game, and a notice offers Undo.
+ * library moves to the new game, and a notice offers Undo. For a game the
+ * library does not show its own account (spec 11.1), the notice names none.
  */
 export function AddGame({ open, onOpenChange, actions, startOn = 'one' }: AddGameProps) {
   const t = useTranslations('Add')
@@ -37,6 +38,7 @@ export function AddGame({ open, onOpenChange, actions, startOn = 'one' }: AddGam
   const [tab, setTab] = useState<Tab>(startOn)
 
   const onAdded = (added: AddedGame, again: boolean) => {
+    const { quiet } = added
     const undo = async () => {
       const result = await actions.undo(added.undo)
       if (!result.ok) {
@@ -44,20 +46,24 @@ export function AddGame({ open, onOpenChange, actions, startOn = 'one' }: AddGam
         return
       }
       announceChange({ version: result.value })
-      notify({ message: t('undone', { title: added.title }) })
+      notify({ message: quiet ? t('savedUndone') : t('undone', { title: added.title }) })
       router.refresh()
     }
     notify({
-      message: t('added', { title: added.title }),
+      message: quiet ? t('saved') : t('added', { title: added.title }),
       actions: [{ label: t('undo'), run: undo }],
     })
-    announceChange({ version: added.version, slug: added.slug, title: added.title, undo })
+    announceChange({
+      version: added.version,
+      undo,
+      ...(quiet ? {} : { slug: added.slug, title: added.title }),
+    })
     // Every page built from the library, this one included, draws it afresh.
     router.refresh()
     if (!again) onOpenChange(false)
   }
 
-  const onAddedMany = ({ count, undo, version }: AddedMany, all: boolean) => {
+  const onAddedMany = ({ count, undo, version, quiet }: AddedMany, all: boolean) => {
     const takeBack = async () => {
       let after = version
       // Last added first, as many at a time as the API takes.
@@ -70,10 +76,13 @@ export function AddGame({ open, onOpenChange, actions, startOn = 'one' }: AddGam
         after = result.value.version
       }
       announceChange({ version: after })
-      notify({ message: t('list.undone', { count }) })
+      notify({ message: quiet ? t('savedUndone') : t('list.undone', { count }) })
       router.refresh()
     }
-    notify({ message: t('list.added', { count }), actions: [{ label: t('undo'), run: takeBack }] })
+    notify({
+      message: quiet ? t('saved') : t('list.added', { count }),
+      actions: [{ label: t('undo'), run: takeBack }],
+    })
     announceChange({ version })
     router.refresh()
     if (all) onOpenChange(false)

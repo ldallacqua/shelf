@@ -141,7 +141,10 @@ export type Added = {
   copyIds: string[]
 }
 
-export type AddedGame = { slug: string; title: string; version: number; undo: Added }
+/** Set when my own library does not show me the game (spec 11.1): the answer is only "Saved." */
+type Quiet = { quiet?: true }
+
+export type AddedGame = { slug: string; title: string; version: number; undo: Added } & Quiet
 
 /**
  * A game taken for the wrong one, now the one I said: the entry it is
@@ -155,7 +158,7 @@ export type Rematched = {
   title: string
   /** It folded into the game already on my shelf. */
   merged: boolean
-}
+} & Quiet
 
 export const refusalReasons = [
   'not-signed-in',

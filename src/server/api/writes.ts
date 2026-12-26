@@ -185,6 +185,12 @@ export const apiAddUndo = z
   .describe('Exactly what one add wrote, for POST /additions/undo to take back')
   .meta({ id: 'AddUndo' })
 
+/** A game my own library does not show me (spec 11.1), so the page names nothing it would not find. */
+const apiQuiet = z
+  .literal(true)
+  .optional()
+  .describe('Your library does not show this game: say only that it was saved')
+
 export const apiAdditions = z
   .object({
     results: z
@@ -195,6 +201,7 @@ export const apiAdditions = z
             slug: z.string(),
             title: z.string(),
             undo: apiAddUndo,
+            quiet: apiQuiet,
           }),
           z.object({ added: z.literal(false), error: z.enum(refusalReasons) }),
         ]),
@@ -276,6 +283,7 @@ export const apiRematched = z
     slug: z.string(),
     title: z.string(),
     merged: z.boolean().describe('It folded into the game already in the library'),
+    quiet: apiQuiet,
   })
   .meta({ id: 'Rematched' })
 
@@ -610,7 +618,13 @@ export const toApiAdditions = (answer: {
 }): z.input<typeof apiAdditions> => ({
   results: answer.results.map((result) =>
     result.ok
-      ? { added: true, slug: result.value.slug, title: result.value.title, undo: result.value.undo }
+      ? {
+          added: true,
+          slug: result.value.slug,
+          title: result.value.title,
+          undo: result.value.undo,
+          ...(result.value.quiet ? { quiet: true } : {}),
+        }
       : { added: false, error: result.reason },
   ),
   version: answer.version,

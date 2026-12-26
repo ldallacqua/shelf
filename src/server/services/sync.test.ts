@@ -388,6 +388,27 @@ describe('a later sync', () => {
     expect(unseen[0]?.onShelf?.slug).toBe('the-witcher-3-wild-hunt')
   })
 
+  it('leaves a game I hide from myself out of the list and every count, and still syncs it (spec 11.1)', async () => {
+    const me = await linked()
+    await syncAll(me)
+    steamAnswers((list) => list.filter((game) => game.appid !== 292030))
+    const before = (await syncAll(me, NOW + 86_400_000)).link.counts
+    const witcher = await entryOf(me, WITCHER_3)
+    await db.update(entries).set({ isPrivate: true }).where(eq(entries.id, witcher!))
+
+    const hiding = sync(me, { hidePrivate: true })
+    expect(await hiding.list('steam', 'not-seen')).toEqual([])
+    const [link] = await hiding.links()
+    expect(link?.counts).toMatchObject({
+      'on-shelf': before['on-shelf'] - 1,
+      unsorted: before.unsorted - 1,
+      notSeen: 0,
+    })
+    const [shown] = await sync(me).links()
+    expect(shown?.counts).toEqual(before)
+    expect(link!.achievements!.games).toBe(shown!.achievements!.games - 1)
+  })
+
   it('feeds an archived game’s copy, and never puts it back on the shelf or gives it a second entry (spec 7.4)', async () => {
     const me = await linked()
     await syncAll(me)
