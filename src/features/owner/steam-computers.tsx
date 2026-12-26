@@ -2,7 +2,7 @@
 
 import { ExternalLinkIcon, UnlinkIcon } from 'lucide-react'
 import { useFormatter, useNow, useTranslations } from 'next-intl'
-import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type RefObject, useEffect, useId, useRef, useState } from 'react'
 
 import type { SteamComputer } from '@/domain/library/steam-scores'
 import { SettingsSection } from '@/features/settings/settings-section'
@@ -12,11 +12,14 @@ import { Ghost, Loading } from '@/ui/ghost'
 
 import { callApi } from './call-api'
 import { Message, type Said } from './saving'
+import { steamOnItsWay } from './steam-on-its-way'
 
 /** Where the plugin is published (ADR 012, decision 5). */
 const PLUGIN = 'https://github.com/ldallacqua/save-state-steam'
 const COMPUTERS = '/api/v1/me/steam/computers'
 const SECTION = 'steam-plugin'
+/** Between looks for a computer that was just allowed. */
+const LOOK_AGAIN = 2000
 
 /**
  * Brings the section to the top when the address names it. The browser looked for it before the
@@ -149,15 +152,50 @@ export function SteamComputers() {
   const section = useRef<HTMLDivElement>(null)
   useArrived(computers !== undefined, section)
 
-  const read = useCallback(async () => {
-    const answer = await callApi<{ computers: SteamComputer[] }>('GET', COMPUTERS)
-    setComputers(answer.ok ? answer.value.computers : 'failed')
-  }, [])
+  const [attempt, setAttempt] = useState(0)
+  /** Counts what was disconnected here: a list read before that is out of date. */
+  const changes = useRef(0)
+
+  // Read again until a computer just allowed is there, and whenever this tab is come back to: what
+  // connects and disconnects a computer is often Steam.
   useEffect(() => {
-    void callApi<{ computers: SteamComputer[] }>('GET', COMPUTERS).then((answer) =>
-      setComputers(answer.ok ? answer.value.computers : 'failed'),
-    )
-  }, [])
+    const over = new AbortController()
+    let next: ReturnType<typeof setTimeout> | undefined
+    let reading = false
+    const look = async () => {
+      if (reading) return
+      reading = true
+      clearTimeout(next)
+      const before = changes.current
+      const answer = await callApi<{ computers: SteamComputer[] }>(
+        'GET',
+        COMPUTERS,
+        undefined,
+        over.signal,
+      )
+      reading = false
+      if (over.signal.aborted) return
+      if (before !== changes.current) {
+        void look()
+        return
+      }
+      const list = answer.ok ? answer.value.computers : []
+      const coming = steamOnItsWay(list)
+      // Still coming, and no other: the page goes on waiting, rather than saying there is none.
+      if (answer.ok && !(coming && list.length === 0)) setComputers(list)
+      else if (!coming) setComputers((now) => (Array.isArray(now) ? now : 'failed'))
+      if (coming) next = setTimeout(() => void look(), LOOK_AGAIN)
+    }
+    void look()
+    const back = () => {
+      if (document.visibilityState === 'visible') void look()
+    }
+    document.addEventListener('visibilitychange', back, { signal: over.signal })
+    return () => {
+      over.abort()
+      clearTimeout(next)
+    }
+  }, [attempt])
 
   const disconnect = async ({ id, computer }: SteamComputer) => {
     if (busy) return
@@ -171,6 +209,7 @@ export function SteamComputers() {
       setSaid({ tone: 'trouble', text: t('failed') })
       return
     }
+    changes.current += 1
     setComputers((now) => (Array.isArray(now) ? now.filter((each) => each.id !== id) : now))
     setGone(t('disconnected', { name: computer }))
     // The button that was pressed went with its row.
@@ -199,7 +238,7 @@ export function SteamComputers() {
               onClick={() => {
                 section.current?.focus()
                 setComputers(undefined)
-                void read()
+                setAttempt((n) => n + 1)
               }}
             >
               {t('tryAgain')}

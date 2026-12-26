@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,6 +7,7 @@ import { renderWithIntl } from '@/test/render'
 import type { AccountState } from './account'
 import { Connect } from './connect'
 import { SteamComputers } from './steam-computers'
+import { steamAllowed, steamOnItsWay } from './steam-on-its-way'
 
 vi.mock('@/i18n/navigation', () => import('@/test/navigation'))
 let address = ''
@@ -26,6 +27,8 @@ beforeEach(() => {
   who = { status: 'signed-in', handle: 'ana', name: 'Ana', shelfPublic: true }
   asked.length = 0
   answers = {}
+  // What another test allowed came: nothing is on its way.
+  steamOnItsWay([{ id: '', computer: 'DESKTOP-1', connectedAt: Date.now(), lastUsedAt: 0 }])
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const method = init?.method ?? 'GET'
     const path = String(input)
@@ -68,6 +71,7 @@ describe('connecting Steam', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Allow' }))
     expect(await screen.findByRole('heading', { name: 'PC connected' })).toHaveFocus()
     expect(asked[1]).toEqual({ method: 'POST', path: `${CODE}BCDF-GHJK`, body: { allow: true } })
+    expect(steamOnItsWay([])).toBe(true)
   })
 
   it('refuses it', async () => {
@@ -169,6 +173,65 @@ describe('the computers with Steam connected', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t disconnect.')
     const button = screen.getByRole('button', { name: 'Disconnect DESKTOP-1' })
     await waitFor(() => expect(button).toHaveFocus())
+  })
+
+  describe('just allowed', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+    const came = () => [
+      { id: 'two', computer: 'DESKTOP-2', connectedAt: Date.now(), lastUsedAt: 2 },
+    ]
+
+    it('waits for the computer to come for its answer', async () => {
+      answers.GET = { status: 200, json: { computers: [] } }
+      steamAllowed('DESKTOP-2')
+      renderWithIntl(<SteamComputers />)
+      await pass(3000)
+      expect(screen.queryByText(/No PC connected/)).not.toBeInTheDocument()
+      answers.GET.json = { computers: came() }
+      await pass(2000)
+      expect(screen.getByText('DESKTOP-2')).toBeInTheDocument()
+      const reads = asked.length
+      await pass(30_000)
+      expect(asked).toHaveLength(reads)
+    })
+
+    it('says there is none when it never came', async () => {
+      answers.GET = { status: 200, json: { computers: [] } }
+      steamAllowed('DESKTOP-2')
+      renderWithIntl(<SteamComputers />)
+      await pass(30_000)
+      expect(screen.getByText(/No PC connected/)).toBeInTheDocument()
+      const reads = asked.length
+      await pass(30_000)
+      expect(asked).toHaveLength(reads)
+    })
+
+    it('shows the others meanwhile', async () => {
+      answers.GET = { status: 200, json: { computers } }
+      steamAllowed('DESKTOP-2')
+      renderWithIntl(<SteamComputers />)
+      await pass(100)
+      expect(screen.getByText('DESKTOP-1')).toBeInTheDocument()
+      answers.GET.json = { computers: [...came(), ...computers] }
+      await pass(2000)
+      expect(screen.getByText('DESKTOP-2')).toBeInTheDocument()
+    })
+  })
+
+  it('reads them again when the tab is come back to, and keeps them if that fails', async () => {
+    answers.GET = { status: 200, json: { computers: [] } }
+    renderWithIntl(<SteamComputers />)
+    expect(await screen.findByText(/No PC connected/)).toBeInTheDocument()
+    answers.GET.json = { computers }
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(await screen.findByText('DESKTOP-1')).toBeInTheDocument()
+    answers = {}
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    await waitFor(() => expect(asked).toHaveLength(3))
+    expect(screen.getByText('DESKTOP-1')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('offers to read them again', async () => {

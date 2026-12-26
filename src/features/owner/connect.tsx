@@ -14,6 +14,7 @@ import { Ghost, GhostText, Loading } from '@/ui/ghost'
 import { useAccount } from './account'
 import { callApi } from './call-api'
 import { Message } from './saving'
+import { steamAllowed } from './steam-on-its-way'
 
 /** The question on its way: which computer, its code, and the two answers. */
 export function ConnectGhosts() {
@@ -331,8 +332,10 @@ export function Connect() {
         setPressed(true)
         setStep({ at: 'asking', request, busy: allow ? 'allow' : 'deny' })
         const result = await callApi('POST', `/api/v1/me/steam/codes/${request.code}`, { allow })
-        if (result.ok) setStep({ at: 'done', allowed: allow })
-        else if (result.reason === 'not-found') setStep({ at: 'unknown' })
+        if (result.ok) {
+          if (allow) steamAllowed(request.computer)
+          setStep({ at: 'done', allowed: allow })
+        } else if (result.reason === 'not-found') setStep({ at: 'unknown' })
         else {
           const trouble = result.reason === 'too-many' ? 'tooMany' : 'failed'
           setStep({ at: 'asking', request, trouble })
