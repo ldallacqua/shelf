@@ -1,0 +1,9 @@
+node_modules/
+.millennium/
+dist/
+test/out/
+frontend/*.generated.ts
+.env
+.env.*
+*.log
+.millennium/lsp/
