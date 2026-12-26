@@ -2154,7 +2154,7 @@
       },
       "steamPlugin": {
         "title": "Save State for Steam",
-        "body": "If you connect the Save State for Steam plugin, Save State keeps the name of that computer, when you connected it and when it was last used, and only you are shown them. The plugin reads and changes the scores of your games. If you allow it your private games too, it reads which games are private and when you last pressed “Hide now”, and sends Steam’s ID numbers of the games you hide in Steam, which Save State makes private and keeps until you delete your account, those not on your shelf included. It reads and changes nothing else. Its key stays on that computer: Save State keeps only a scrambled form of it, which cannot be turned back into it. Disconnecting the computer deletes its name, its dates and its key, and so do 90 days without use. To stop abuse, it also keeps for about a day the internet address that asks for a code."
+        "body": "If you connect the Save State for Steam plugin, Save State keeps the name of that computer, when you connected it and when it was last used, and only you are shown them. The plugin reads and changes the scores of your games. If you allow it your private games too, it reads which games are private or archived and when you last pressed “Hide now”, and sends Steam’s ID numbers of the games you hide in Steam, which Save State makes private and keeps until you delete your account, those not on your shelf included. It reads and changes nothing else. Its key stays on that computer: Save State keeps only a scrambled form of it, which cannot be turned back into it. Disconnecting the computer deletes its name, its dates and its key, and so do 90 days without use. To stop abuse, it also keeps for about a day the internet address that asks for a code."
       },
       "nintendo": {
         "title": "Nintendo",
@@ -2507,7 +2507,7 @@
       "able": "It will be able to:",
       "read": "Read your games’ scores",
       "change": "Change those scores",
-      "readPrivate": "See which of your games are private",
+      "readPrivate": "See which of your games are private or archived",
       "changePrivate": "Make games private",
       "hearHide": "Be told when you press “Hide now”",
       "onlyPrivate": "Nothing else: it can’t make a game public. It stays connected until you disconnect it, or until 90 days pass without use.",

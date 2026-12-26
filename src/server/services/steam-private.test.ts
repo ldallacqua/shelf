@@ -77,6 +77,7 @@ describe('reading private games for Steam (ADR 013)', () => {
       hide: false,
       hiddenAt: null,
       apps: ['10', '20', '40'],
+      archived: ['40'],
     })
   })
 
@@ -86,11 +87,35 @@ describe('reading private games for Steam (ADR 013)', () => {
     expect((await steam.read()).apps).toEqual(['10'])
   })
 
+  it('tells archived games apart, private or not, until they are brought back', async () => {
+    const one = await shelve(await onSteam(1, 'One', '10'))
+    await shelve(await onSteam(2, 'Two', '20'))
+    await setArchived(db, me, one, true)
+    expect(await steam.read()).toMatchObject({ apps: [], archived: ['10'] })
+    const { version } = await steam.read()
+    expect((await steam.read(version)).archived).toBeNull()
+    await setArchived(db, me, one, false)
+    expect((await steam.read(version)).archived).toEqual([])
+  })
+
+  it('does not call an app archived while another game with it is on the shelf', async () => {
+    const one = await shelve(await onSteam(1, 'One', '10'))
+    await shelve(await onSteam(2, 'One, again', '10'))
+    await setArchived(db, me, one, true)
+    expect((await steam.read()).archived).toEqual([])
+  })
+
   it('sends no apps again until the library changes, but always how it hides', async () => {
     const one = await shelve(await onSteam(1, 'One', '10'), true)
     const { version } = await steam.read()
     await db.update(users).set({ hidePrivate: true }).where(eq(users.id, me))
-    expect(await steam.read(version)).toEqual({ version, hide: true, hiddenAt: null, apps: null })
+    expect(await steam.read(version)).toEqual({
+      version,
+      hide: true,
+      hiddenAt: null,
+      apps: null,
+      archived: null,
+    })
     await patchEntry(db, me, one, { mine: { private: false } })
     expect((await steam.read(version)).apps).toEqual([])
   })

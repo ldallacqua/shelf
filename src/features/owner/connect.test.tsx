@@ -77,7 +77,7 @@ describe('connecting Steam', () => {
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Read your games’ scores',
       'Change those scores',
-      'See which of your games are private',
+      'See which of your games are private or archived',
       'Make games private',
       'Be told when you press “Hide now”',
     ])

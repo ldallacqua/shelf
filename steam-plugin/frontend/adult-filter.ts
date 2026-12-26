@@ -4,6 +4,7 @@
 // a mesma da Loja). Com "Esconder também os privados", também os que o usuário marcou como privados na
 // Steam (Gerenciar → Marcar como privado): o jeito de esconder um jogo +18 que a Steam não marca.
 // Os privados só somem da Biblioteca: são jogos da conta, e a Loja não tem como saber quais são.
+// Os privados no Save State (frontend/private-sync.ts) somem junto, com ou sem essa opção.
 //
 // Como somem: toda lista da biblioteca (coleções, Página inicial, recentes, coleções dinâmicas)
 // pergunta ao jogo `BIsAppBlocked()`, que é o filtro do Modo Família. Com o botão ligado, a nossa
@@ -27,7 +28,7 @@ import {
 import { notify } from './collections';
 import { findOwner, hookMethod } from './method-hook';
 import { readPreference, writePreference } from './preferences';
-import { startSteamHidden, syncSteamHidden } from './steam-hidden';
+import { setArchived, startSteamHidden, syncSteamHidden } from './steam-hidden';
 
 const PATCHED = '__saveStateAdultPatched';
 const PRIVATE_PATCHED = '__saveStatePrivatePatched';
@@ -51,6 +52,8 @@ interface AppStore {
 
 let hide = readPreference('hide-adult', false);
 let hidePrivate = readPreference('hide-private', false);
+/** Os privados no Save State, quando este PC os sincroniza. */
+let savedPrivate: ReadonlySet<number> = new Set();
 let hideOnStart = readPreference('hide-on-start', false);
 let state: 'pending' | 'ok' | 'failed' = 'pending';
 /** Gancho em UpdatePrivateApps: marcar ou desmarcar um jogo como privado atualiza as listas na hora. */
@@ -93,9 +96,11 @@ export function isPrivate(ov: Overview | null | undefined): boolean {
   }
 }
 
-/** O que o filtro esconde: os jogos adultos e, com a opção ligada, os privados. */
+const isFilteredHere = (ov: Overview | null | undefined) => isAdult(ov) || (hidePrivate && isPrivate(ov));
+
+/** O que o filtro esconde: os jogos adultos, os privados no Save State e, com a opção ligada, os da Steam. */
 export function isFiltered(ov: Overview | null | undefined): boolean {
-  return isAdult(ov) || (hidePrivate && isPrivate(ov));
+  return isFilteredHere(ov) || (!!ov && savedPrivate.has(ov.appid));
 }
 
 export const isHidingAdult = () => hide;
@@ -154,6 +159,11 @@ function currentPath(): string {
  */
 export function hideAdultNow(navigate: (path: string) => void): boolean {
   setHideAdult(true);
+  return leaveFilteredPage(navigate);
+}
+
+/** Sai da página de um jogo que o filtro esconde, se for a que está aberta. */
+export function leaveFilteredPage(navigate: (path: string) => void): boolean {
   const appid = Number(/\/app\/(\d+)/.exec(currentPath())?.[1]);
   if (!appid) return false;
   let ov: Overview | null | undefined;
@@ -166,6 +176,17 @@ export function hideAdultNow(navigate: (path: string) => void): boolean {
   navigate('/library/home');
   return true;
 }
+
+/** Os jogos que o filtro esconde agora. null: não está escondendo, ou ainda não dá para saber.
+ *  evenShown: os que esconderia, se estivesse ligado. */
+export function getFilteredApps(evenShown = false): number[] | null {
+  if ((!hide && !evenShown) || state !== 'ok') return null;
+  return libraryGames(isFiltered).map((game) => game.appid);
+}
+
+/** Quantos destes jogos da Biblioteca só somem por estarem nesta lista. */
+export const countHiddenBy = (apps: ReadonlySet<number>): number =>
+  libraryGames((ov) => apps.has(ov.appid) && !isFilteredHere(ov)).length;
 
 /** O que "Esconder em outros aparelhos" deve ocultar na Steam agora (contrato em steam-hidden.ts). */
 function wantedInSteam(): Overview[] | null | undefined {
@@ -366,6 +387,21 @@ export function setHidePrivate(v: boolean) {
   writePreference('hide-private', v);
   syncSteamHidden(true);
   if (hide && state === 'ok') refreshLibrary(!v);
+  notify();
+}
+
+/** Os privados no Save State mudaram. */
+export function setSavedPrivate(apps: ReadonlySet<number>) {
+  if (apps.size === savedPrivate.size && [...apps].every((app) => savedPrivate.has(app))) return;
+  savedPrivate = new Set(apps);
+  syncSteamHidden(true);
+  if (hide && state === 'ok') refreshLibrary(true);
+  notify();
+}
+
+/** Os arquivados no Save State: ficam em Ocultos na Steam, com o filtro ligado ou não. */
+export function setSavedArchived(apps: ReadonlySet<number> | null, owner: string) {
+  if (setArchived(apps, owner) && state === 'ok') refreshLibrary(true);
   notify();
 }
 

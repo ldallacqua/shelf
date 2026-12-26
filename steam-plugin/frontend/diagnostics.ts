@@ -435,11 +435,14 @@ function scoresCheck(): Check {
 // O relatório nunca leva o nome da conta, o do PC nem o código.
 export type ScoreSyncKind = 'loading' | 'off' | 'on' | 'offline' | 'ended' | 'user' | 'file' | 'file-write';
 let scoreSync: ScoreSyncKind = 'loading';
+let scoreSyncNote = '';
 
 /** Chamado por score-sync.ts a cada mudança. */
-export function reportScoreSync(next: ScoreSyncKind) {
-  if (next === scoreSync) return;
+export function reportScoreSync(next: ScoreSyncKind, privateGames: string, watched: boolean) {
+  const note = next === 'on' || next === 'offline' ? `private=${privateGames} window=${watched ? 'visible' : 'none'}` : '';
+  if (next === scoreSync && note === scoreSyncNote) return;
   scoreSync = next;
+  scoreSyncNote = note;
   changed();
 }
 
@@ -452,9 +455,9 @@ function scoreSyncCheck(): Check {
     case 'off':
       return { id, label, tone: 'off', value: common.off };
     case 'on':
-      return { id, label, tone: 'ok', value: text.active };
+      return { id, label, tone: 'ok', value: text.active, note: scoreSyncNote };
     case 'offline':
-      return { id, label, tone: 'waiting', value: text.loadingSurface, hint: syncText.offline, note: scoreSync };
+      return { id, label, tone: 'waiting', value: text.loadingSurface, hint: syncText.offline, note: `offline ${scoreSyncNote}` };
     default: {
       const hint = { ended: syncText.ended, user: syncText.otherUser, file: text.syncWaitsForFile, 'file-write': syncText.fileUnsaved }[scoreSync];
       return { id, label, tone: 'warn', value: text.paused, hint, note: scoreSync };

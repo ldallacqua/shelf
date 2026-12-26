@@ -90,22 +90,27 @@ The score chip sits beside the status chip in the Play bar (`frontend/score-pick
 
 The sidebar badge tooltip adds the score to the status name.
 
-## Score sync with Save State
+## Sync with Save State
 
-**Sync scores with Save State** keeps scores the same here and on savestate.gg. It is off until someone connects. [ADR 013](../../docs/adr/013-steam-plugin-account.md) has the reasons and the site's side.
+**Sync with Save State** keeps scores and private games the same here and on savestate.gg. It is off until someone connects. [ADR 013](../../docs/adr/013-steam-plugin-account.md) has the reasons and the site's side.
 
 | Part | Does |
 | --- | --- |
 | `sync_*` in `backend/main.lua` | Every call to the site, and the connection's key |
 | `frontend/score-merge.ts` | Decides what changes on each side. No Steam, network or clock in it. |
 | `frontend/score-sync.ts` | Connecting, when to sync, retries, and the state the card and the diagnostics show |
+| `frontend/private-sync.ts` | Private and archived games, and the panic button on every device |
+| `frontend/sync-calls.ts` | One call at a time, and what each kind of failure means |
 | `frontend/sync-settings.tsx` | The card in the settings |
 
-- **Connecting.** The backend asks the site for a code and keeps the secret that goes with it. The card shows the code and opens `savestate.gg/connect` in the person's browser. Once it is allowed there, the backend is handed a key once and stores it in `account.json`, beside `scores.json`. The key opens scores only, goes only to the address that made it, and never reaches the frontend or the log.
+- **Connecting.** The backend asks the site for a code and keeps the secret that goes with it. The card shows the code and opens `savestate.gg/connect` in the person's browser. Once it is allowed there, the backend is handed a key once and stores it in `account.json`, beside `scores.json`. The key opens scores and, if the person allowed it, which games are private or archived. It goes only to the address that made it, and never reaches the frontend or the log.
 - **The first sync waits for a yes.** The card shows how many scores would change on each side. Before anything does, the backend copies the scores to `scores-before-sync-<date>-<time>.json`.
 - **Merging.** Three scores per game: here, on Save State now, and on Save State at the last sync (the base). When one side changed, the other follows. When both did, Save State's stays. A score missing here counts as cleared only if someone cleared it here (`cleared`), so a lost file never clears Save State. Games that aren't in Save State keep their score on this PC.
 - **`sync.json`** has the base, the cleared scores, the Steam user who connected, and the library's version. The base never gets ahead of `scores.json`: if the scores can't be saved, the sync stops there.
 - **When.** Three seconds after a score changes, five seconds after Steam starts, and at most every five minutes while the Library or the settings are used. Without an answer it tries again after 1, 5, then every 15 minutes. If the library's version hasn't changed, the site answers with nothing but that version.
+- **Private games.** While adult games are hidden here, the games the filter hides are sent to the site, which makes them private. The site hears each app once, so a game made public there stays public. An app Save State has no game for, such as a demo, is kept there and told to the account's other PCs. Private games on the site join the filter here (`setSavedPrivate`). Nothing here makes a game public. A key without the permission syncs scores alone, and the card offers to allow it.
+- **The panic button hides everywhere.** A press is sent as a moment. Each device that has not seen that moment hides, once. Showing the games again holds only where it was asked. While a Steam window is in view, the plugin asks the site at most once a minute.
+- **Archived games** go to Steam's Hidden collection and stay there. See [Hide on other devices](#hide-on-other-devices).
 - **Paused** while another Steam user is signed in or the scores file can't be read. When the site no longer accepts the key, the backend deletes it and the card offers to connect again. Scores always stay.
 - The plugin's Lua handles one call at a time, so calls to the site go one by one and give up after 8 seconds. Steam itself doesn't wait for them.
 
@@ -125,7 +130,9 @@ The optional adult filter uses Steam content descriptors and refreshes visibilit
 
 **Hide on other devices** (preference `hide-in-steam`, off by default) also puts the filtered games in the account's Hidden collection, so they leave the Library on devices without the extension. `frontend/steam-hidden.ts` calls `AddApps` and `RemoveApps` on that collection, as Steam's own **Hide** menu does. Steam saves the collection and syncs it.
 
-The extension only undoes what it did. It writes the IDs of the games it adds to `steam-hidden-apps` on this PC, per Steam account, before adding them. If that write fails, nothing is added. A game the user had already hidden never enters the list, so showing the games leaves it hidden. A listed game that has left Hidden, for example from another device, is not added again until the next hide. The list does not sync: games added on one PC can only be removed by showing them on that PC, or by hand in Steam. Uninstalling the extension leaves them in Hidden, so the option must be turned off first. If Steam does not remove the games, the list stays, the settings card and diagnostics say so, and the next change or Steam start tries again.
+The extension only undoes what it did. It writes the IDs of the games it adds to `steam-hidden-apps` on this PC, per Steam account, before adding them. If that write fails, nothing is added. A game the user had already hidden never enters the list, so showing the games leaves it hidden. A listed game that has left Hidden, for example from another device, is not added again until the next hide. Games archived on Save State are kept apart, in `steam-archived-apps`. They go to Hidden once the sync is confirmed, whether or not this option or the filter is on, because Steam has no archive. Showing the games never removes them, and one taken out of Hidden is added again at the next change. Bringing a game back on Save State removes it from Hidden only if the extension had added it, and hands it to the filter's list if the filter still hides it. Disconnecting changes nothing in Hidden.
+
+The filter's list does not sync: games added on one PC can only be removed by showing them on that PC, or by hand in Steam. Uninstalling the extension leaves them in Hidden, so the option must be turned off first. If Steam does not remove the games, the list stays, the settings card and diagnostics say so, and the next change or Steam start tries again.
 
 Steam stores a collection as one cloud entry, joins the changes made within two seconds into one upload, and backs off when the server refuses. The extension adds these limits on top:
 

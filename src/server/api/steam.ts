@@ -108,6 +108,12 @@ export const apiSteamPrivate = z
       .array(app)
       .nullable()
       .describe('Every app that is private; null when nothing changed since `since`'),
+    archived: z
+      .array(app)
+      .nullable()
+      .describe(
+        'Every app whose game is archived, to keep hidden in Steam at all times; null like `apps`',
+      ),
   })
   .meta({ id: 'SteamPrivateGames' })
 

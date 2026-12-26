@@ -361,7 +361,7 @@ opens none of them. Scores are out of 100, by Steam app id; `null` is a game wit
 | `POST /steam/connect/answer` | `{ "secret" }`. Answers `{ "state" }`: `waiting`, `refused`, `expired`, or `connected` with `key` and `account` (`name`, `handle`), once. |
 | `GET /steam/scores?since=` | `{ "version", "scores" }`, every game's score on each of its apps; `scores` is null when the library is still at version `since` |
 | `POST /steam/scores` | `{ "known", "changes": [{ "app", "was", "score" }] }`, up to 200, `known` being the version last read. A score is taken only if the game's is still `was`. Answers `scores` (what each of those games now has), `missing` (apps of no game in the library) and `version`, null when something else changed since `known`: read them all again. |
-| `GET /steam/private?since=` | `{ "version", "hide", "hiddenAt", "apps" }`: whether the account hides its private games from itself, when it last pressed Hide now, and every private app; `apps` is null when the library is still at version `since`. 403 `not-allowed` for a computer allowed scores alone. |
+| `GET /steam/private?since=` | `{ "version", "hide", "hiddenAt", "apps", "archived" }`: whether the account hides its private games from itself, when it last pressed Hide now, every private app, and every app whose game is archived; both lists are null when the library is still at version `since`. 403 `not-allowed` for a computer allowed scores alone. |
 | `POST /steam/private` | `{ "apps", "hide"? }`: up to 200 apps to make private, each heard once, and `"hide": true` for Hide now. Answers `hide` and `hiddenAt`. Nothing here makes a game public. |
 | `DELETE /steam/connection` | The computer disconnects itself |
 

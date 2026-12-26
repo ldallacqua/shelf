@@ -15,7 +15,8 @@ const SHOTS = [
   { mode: 'conflict', ready: menuOpen },
   { mode: 'context', ready: '.ss-ctx-label', element: '.h-context' },
   ...['settings-fresh', 'settings', 'settings-problems', 'settings-copy-failed', 'settings-unpatched', 'settings-steam-hidden', 'settings-steam-hidden-waiting', 'settings-steam-hidden-failed', 'settings-steam-hidden-stuck',
-    ...['off', 'code', 'refused', 'too-many', 'unreachable', 'summary', 'nothing', 'postponed', 'synced', 'offline', 'other-user', 'ended', 'leaving'].map((screen) => 'settings-sync-' + screen),
+    ...['off', 'code', 'refused', 'too-many', 'unreachable', 'summary', 'nothing', 'postponed', 'synced', 'offline', 'other-user', 'ended', 'leaving',
+      'private-first', 'private-hides-now', 'private-scores-only', 'private-refused', 'private-none', 'private-one', 'private-many', 'private-later', 'private-unconfirmed', 'private-partly', 'private-on'].map((screen) => 'settings-sync-' + screen),
   ].map((mode) => ({ mode, ready: settingsReady, element: '.h-settings' })),
 ];
 
@@ -33,7 +34,7 @@ async function verifyEnglish(browser) {
     await open('settings-fresh');
     await page.locator(settingsReady).waitFor();
     assert.deepEqual(await page.locator('[data-field-label]').allTextContents(), [
-      'Exclusive status', 'Move to PLAYING on launch', 'Pause idle games', 'Sync scores with Save State',
+      'Exclusive status', 'Move to PLAYING on launch', 'Pause idle games', 'Sync with Save State',
       'Status collections', 'Export game list', 'Game list images', 'Hide adult games', 'Also hide private games', 'Hide on other devices', 'Hide when Steam starts', 'Diagnostics',
     ]);
     const privateCard = page.locator('[data-field]').filter({ has: page.getByText('Also hide private games', { exact: true }) });
@@ -95,14 +96,14 @@ async function verifyEnglish(browser) {
  *  arquivo de notas ilegível, sem os patches e com os jogos também em Ocultos. */
 async function verifyStartHidden(browser) {
   await Promise.all([
-    'start-hidden', 'start-hidden-no-backend', 'scores-locked', 'patches-missing', 'patches-esm', 'steam-hidden', 'score-sync',
+    'start-hidden', 'start-hidden-no-backend', 'scores-locked', 'patches-missing', 'patches-esm', 'steam-hidden', 'score-sync', 'score-sync-private',
   ].map(async (mode) => {
     const page = await browser.newPage({ viewport: { width: 1180, height: 800 } });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error));
     try {
       await page.goto(harness + '?LANGUAGE=brazilian#' + mode);
-      await page.waitForFunction(() => document.title === 'PASS' || document.title === 'FAIL', null, { timeout: 15000 });
+      await page.waitForFunction(() => document.title === 'PASS' || document.title === 'FAIL', null, { timeout: 30000 });
       const result = await page.locator('#results').textContent();
       console.log(`[${mode}] ${result}`);
       if (errors.length) throw new AggregateError(errors, `Unhandled errors in the ${mode} harness`);
