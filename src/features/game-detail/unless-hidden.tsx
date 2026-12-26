@@ -1,7 +1,6 @@
 'use client'
 
-import { useTranslations } from 'next-intl'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { useHiddenNow } from '@/features/owner/hidden-now'
 
@@ -20,12 +19,8 @@ export function UnlessHidden({
   title: string
   children: ReactNode
 }) {
-  const t = useTranslations('Game')
   const hidden = useHiddenNow(handle, slug)
-  // Once hidden, the tab said so: shown again, it takes the game's name back.
-  const [wasHidden, setWasHidden] = useState(hidden)
-  if (hidden && !wasHidden) setWasHidden(true)
-  // Said here too: the router reads the title out before the hidden page's own code may be here.
-  usePageTitle(hidden ? t('hiddenTitle') : wasHidden ? title : undefined)
+  // While hidden, the tab said so: shown again, it takes the game's name back.
+  usePageTitle(hidden === false ? title : undefined)
   return hidden ? <GameHiddenLater /> : children
 }
