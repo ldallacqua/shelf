@@ -28,7 +28,7 @@ export function DownloadForWindows({
   )
 }
 
-/** What a download is: for which Windows, how big, and that it costs nothing and updates itself. */
+/** What a download is: for which Windows, how big, and that it costs nothing and updates when told to. */
 export function DownloadFacts({ className }: { className?: string }) {
   const t = useTranslations('Desktop')
   return <p className={cn('text-sm text-muted', className)}>{t('facts')}</p>

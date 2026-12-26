@@ -131,27 +131,21 @@ main:focus {
 }
 
 .fill {
-  width: 0;
+  width: 40%;
   height: 100%;
   border-radius: 2px;
   background: var(--accent);
-  transition: width 200ms ease-out;
 }
 
-/* Until there is a number to show: a segment that sweeps, or, without motion, one that breathes. */
-.bar[data-waiting] .fill {
-  width: 40%;
-  transition: none;
-}
-
+/* There is no telling how long: a segment that sweeps, or, without motion, one that breathes. */
 @media (prefers-reduced-motion: no-preference) {
-  .bar[data-waiting] .fill {
+  .fill {
     animation: sweep 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar[data-waiting] .fill {
+  .fill {
     width: 100%;
     animation: breathe 1.6s ease-in-out infinite;
   }

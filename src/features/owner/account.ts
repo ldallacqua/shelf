@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from 'react'
 
+import { inDesktopApp } from '@/features/desktop/tauri'
+
 /**
  * Who is signed in (architecture, section 9; ADR 004). Pages are built ahead
  * for everyone, so they never ask the server who is reading; the browser
@@ -138,6 +140,18 @@ export const forgetAccount = () => {
  * here. A move within the site would keep what the old page knew.
  */
 export const openAfresh = (path: string) => window.location.assign(path)
+
+/**
+ * Where signing out leads: the same page, as a visitor sees it, or in Save State for Windows its
+ * welcome (spec 7.7), as a signed-out start of the app shows.
+ */
+export const afterSignOut = (router: {
+  refresh: () => void
+  replace: (href: '/welcome') => void
+}) => {
+  if (inDesktopApp()) router.replace('/welcome')
+  else router.refresh()
+}
 
 /** Ends the session. False when the server could not be reached. */
 export const signOut = async (): Promise<boolean> => {

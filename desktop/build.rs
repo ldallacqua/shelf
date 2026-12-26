@@ -62,6 +62,8 @@ fn main() {
             "sign_out_save_cloud",
             "update_ready",
             "install_update",
+            "updates_now",
+            "look_for_updates",
         ]),
     ))
     .expect("tauri-build failed");
