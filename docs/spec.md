@@ -2544,11 +2544,14 @@ privado. Ou seja, so eu vejo ele no meu shelf."
     many there are. They are left out on the server, so no page or file holds one. Nothing is
     deleted: turned off, they are back. A sync goes on updating them, search still says a game is
     already on my shelf, and Save State for Windows still knows the games it can start.
-  - **A hidden game's own address** says, to its account alone, that the game is hidden, naming
-    none, the tab's title included, and leads to the library and to this setting. It has no button to show the game, since
-    that would show every private game on every device. To anyone else it is still "not found".
-  - **Making a game private while it is on** says beside the switch that it will leave, then takes
-    it away with a notice that names no game and has Undo, as archiving does.
+  - **Nothing says that anything is hidden** (changed 26 Dec 2026). The owner: "o objetivo é
+    justamente esconder para caso alguem usando o pc da outra pessoa não ver essas coisas. Dessa
+    forma vc ta literalmente dizendo oooooo tem coisa escondida." Only the setting itself explains
+    it.
+  - **A hidden game's own address** is "not found" to its account too, in the same words, title and
+    API answer as an address with no game.
+  - **Making a game private while it is on** takes it away with a notice that says only "Saved."
+    and has Undo. The switch reads as it does with the setting off.
   - **Based on** the switch for adult games (3.13), archiving (7.4), and
     [Nielsen Norman Group on toggle switches](https://www.nngroup.com/articles/toggle-switch-guidelines/):
     a switch takes effect at once, and its label says what is so when it is on.

@@ -14,7 +14,7 @@ import type { GameKeywords } from '@/domain/query/evaluate'
 import type { Account } from '@/server/auth/account'
 import { database } from '@/server/db/client'
 import { libraries, users } from '@/server/db/schema'
-import { isPrivateGame, readGameExtras, readKeywords, readLibrary } from '@/server/library/read'
+import { readGameExtras, readKeywords, readLibrary } from '@/server/library/read'
 import { readVersion } from '@/server/library/store'
 import { DIRECTORY_TAG, handleTag, keyTag, libraryTag } from '@/server/services/tags'
 
@@ -246,10 +246,6 @@ export const getGamePage = async (
 /** A game's page in one's own library, for its own account only, kept nowhere. */
 export const readMyGamePage = async (mine: Mine, slug: string): Promise<GamePage | undefined> =>
   gamePageIn(await readMyLibrary(mine), mine.id, slug)
-
-/** Whether this address is a private game its own account hides from itself (spec 11.1). */
-export const hidesFromMe = async ({ id, hidePrivate }: Mine, slug: string): Promise<boolean> =>
-  hidePrivate && (await isPrivateGame(database(), id, slug))
 
 /**
  * Where a game's facts live for a public library's current version: what

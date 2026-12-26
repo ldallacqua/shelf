@@ -4,16 +4,17 @@ import { useTranslations } from 'next-intl'
 
 import { Switch } from '@/ui/checkbox'
 
-/** Only I see it (spec 11.1); on a private shelf every game already is, and this waits for it to go public. */
+/**
+ * Only I see it (spec 11.1); on a private shelf every game already is, and this waits for it to go
+ * public. It says the same while I hide my private games from myself: a word on that here would
+ * tell whoever looks at my screen that there is something to look for.
+ */
 export function PrivateField({
   checked,
-  hides,
   leaving,
   onChange,
 }: {
   checked: boolean
-  /** My private games are hidden from me too, so one made private here leaves. */
-  hides: boolean
   /** It is being made private and leaves once that is saved: a press waits. */
   leaving?: boolean
   onChange: (checked: boolean) => void
@@ -29,9 +30,7 @@ export function PrivateField({
       />
       <span className="grid gap-0.5">
         <span className="font-medium">{t('privateTitle')}</span>
-        <span className="text-pretty text-muted">
-          {t(hides ? 'privateHintHidden' : 'privateHint')}
-        </span>
+        <span className="text-pretty text-muted">{t('privateHint')}</span>
       </span>
     </label>
   )

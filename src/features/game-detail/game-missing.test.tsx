@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { ShelfProvider, useShelf } from '@/features/library/shelf'
 import { renderWithIntl } from '@/test/render'
 
-import { GameHidden } from './game-hidden'
 import { GameMissing } from './game-missing'
 
 vi.mock('@/i18n/navigation', () => import('@/test/navigation'))
@@ -74,26 +73,5 @@ describe('a game the public shelf has no page for', () => {
     page()
     expect(screen.queryByText(/Your game/)).not.toBeInTheDocument()
     account.handle = 'ana'
-  })
-})
-
-describe('a private game its account hides from itself', () => {
-  it('says so, names no game, and leads to the library and to the setting', () => {
-    renderWithIntl(
-      <ShelfProvider
-        shelf={{ handle: 'ana', name: 'Ana', public: true, files: { kind: 'public', key: 'k' } }}
-      >
-        <GameHidden />
-      </ShelfProvider>,
-    )
-    expect(screen.getByText('This game is hidden.')).toBeInTheDocument()
-    expect(screen.queryByText(/hades/i)).toBeNull()
-    expect(document.title).toBe('Hidden game · Save State')
-    expect(screen.getByRole('link', { name: 'Go to the library' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Privacy settings' })).toHaveAttribute(
-      'href',
-      '/en/settings/privacy#private-games',
-    )
-    expect(screen.queryByRole('button')).toBeNull()
   })
 })

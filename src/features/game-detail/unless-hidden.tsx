@@ -4,10 +4,14 @@ import type { ReactNode } from 'react'
 
 import { useHiddenNow } from '@/features/owner/hidden-now'
 
-import { GameHiddenLater } from './game-hidden-later'
+import { GameMissing } from './game-missing'
 import { usePageTitle } from './use-page-title'
 
-/** A game's page, until its own account makes it private and hides those from itself (spec 11.1). */
+/**
+ * A game's page, until its own account makes it private and hides those from itself (spec 11.1):
+ * then there is no such game, in the words of any address without one, so nothing on the screen
+ * says that something is hidden.
+ */
 export function UnlessHidden({
   handle,
   slug,
@@ -20,7 +24,7 @@ export function UnlessHidden({
   children: ReactNode
 }) {
   const hidden = useHiddenNow(handle, slug)
-  // While hidden, the tab said so: shown again, it takes the game's name back.
+  // While hidden, the tab said there is no game: shown again, it takes the game's name back.
   usePageTitle(hidden === false ? title : undefined)
-  return hidden ? <GameHiddenLater /> : children
+  return hidden ? <GameMissing /> : children
 }

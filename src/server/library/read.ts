@@ -590,32 +590,6 @@ export const readShelfScore = async (
   return { rating: Number(found.rating), count: found.count }
 }
 
-/** Whether the game at this address is a private one, on the shelf: neither its title nor more is read. */
-export const isPrivateGame = async (
-  db: Executor,
-  libraryId: string,
-  slug: string,
-): Promise<boolean> => {
-  const [found] = await db
-    .select({ id: entries.id })
-    .from(entries)
-    .innerJoin(
-      entryVersions,
-      and(eq(entryVersions.entryId, entries.id), eq(entryVersions.relation, 'primary')),
-    )
-    .innerJoin(games, eq(games.id, entryVersions.gameId))
-    .where(
-      and(
-        eq(entries.userId, libraryId),
-        eq(games.slug, slug),
-        eq(entries.isPrivate, true),
-        isNull(entries.archivedAt),
-      ),
-    )
-    .limit(1)
-  return found !== undefined
-}
-
 /**
  * Every game's keywords, by its slug, with the names of the keywords used:
  * the second file. Keywords are many (thousands across a library), so the

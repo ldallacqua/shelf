@@ -495,28 +495,10 @@ const screens: Screen[] = [
           await hidingPrivate(page)
           await answerPatch(page, { status: 200, json: { version: 999_999 } })
           await (await privateSwitch(page)).click()
-          const notice = page.getByText(/hidden from you\.|escondido de você\./)
+          const notice = page.getByText(/Saved\.|Salvo\./)
           await notice.waitFor()
           // It goes by itself; under the pointer, it stays for the picture.
           await notice.hover()
-        },
-      },
-    ],
-  },
-  {
-    name: 'game-hidden',
-    path: `${SHELF}/game/no-such-private-game`,
-    who: 'owner',
-    allowErrors: true,
-    scenes: [
-      {
-        name: 'hidden',
-        act: async (page) => {
-          await page.route('**/api/v1/me/games/**', (route) =>
-            route.fulfill({ status: 404, json: { error: { code: 'hidden', message: '' } } }),
-          )
-          await page.reload()
-          await page.getByText(/This game is hidden|Este jogo está escondido/).waitFor()
         },
       },
     ],
