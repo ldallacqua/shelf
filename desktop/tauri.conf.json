@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Save State",
   "mainBinaryName": "Save State",
-  "version": "0.19.1",
+  "version": "0.20.0",
   "identifier": "com.ldallacqua.shelf",
   "build": {
     "frontendDist": "splash",
