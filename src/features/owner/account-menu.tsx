@@ -100,7 +100,10 @@ export function AccountMenu() {
         {appVersion ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild className="text-muted tabular-nums">
+            <DropdownMenuItem
+              asChild
+              className="text-muted tabular-nums data-[highlighted]:text-text"
+            >
               <Link href="/settings/app">{appVersion}</Link>
             </DropdownMenuItem>
           </>

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { LogOutIcon, SettingsIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
+import { Link } from '@/i18n/navigation'
 import { Button } from '@/ui/button'
 import {
   DropdownMenu,
@@ -38,8 +39,13 @@ function Menu({ version }: { version?: string }) {
         {version === undefined ? null : (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-muted tabular-nums">
-              <AppVersion version={version} />
+            <DropdownMenuItem
+              asChild
+              className="text-muted tabular-nums data-[highlighted]:text-text"
+            >
+              <Link href="/settings/app">
+                <AppVersion version={version} />
+              </Link>
             </DropdownMenuItem>
           </>
         )}
